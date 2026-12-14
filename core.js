@@ -28,7 +28,7 @@ var SUPERVISOR_OPS = { importConsumption: 1, placeOrder: 1, deletePart: 1, usage
 /** These never need a sign-in (the sign-in screen needs the list of names). */
 var PUBLIC_OPS = { staffNames: 1 };
 /** Everything a mechanic may do: look, and take parts out.  Every other request needs a supervisor. */
-var MECHANIC_OPS = { whoami: 1, snapshot: 1, version: 1, history: 1, move: 1 };
+var MECHANIC_OPS = { whoami: 1, snapshot: 1, version: 1, history: 1, move: 1, usage: 1 };   // usage: mechanics see the Used tab (read only)
 
 function pinOk_(pin) { return /^\d{4,8}$/.test(String(pin == null ? '' : pin)); }
 function isActive_(r) { return !/^(no|false|0|n)$/i.test(String(r.active == null ? '' : r.active).trim()); }

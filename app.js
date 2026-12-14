@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.05 (2026-12-14)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.06 (2026-12-14)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1404,7 +1404,7 @@
       var G2 = usGroup(L, function (x) { return x.p.sku; });
       h = '<thead><tr><th></th><th>Part used</th><th>Model</th><th class="n">How many</th><th class="n">Unit cost €</th><th class="n">Total cost €</th><th class="n">Times taken</th><th>Last taken</th><th>🧾 NetSuite</th></tr></thead><tbody>' +
         G2.map(function (o) { var PT = o.x.p, up = price(PT);
-          return '<tr data-sku="' + esc(o.k) + '" class="uspart">' + '<td class="usph usphbig"><span class="pc-ph' + (PT.photo_id ? '" data-photo="' + esc(PT.photo_id) + '"' : ' none"') + '></span></td>' + '<td><b>' + esc(PT.name) + '</b><small class="mono">' + esc(codeOf(PT)) + (priceRaw(PT) && priceRaw(PT).cur !== 'EUR' ? ' · ' + esc(priceText(PT)) : '') + '</small></td><td>' + esc(MODEL_TAG[PT.model] || PT.model || '') + '</td>' +
+          return '<tr data-sku="' + esc(o.k) + '" class="uspart">' + '<td class="usph usphbig"><span class="pc-ph' + (PT.photo_id ? '" data-photo="' + esc(PT.photo_id) + '"' : ' none"') + '></span></td>' + '<td><b>' + esc(PT.name) + '</b><small class="mono">' + esc(codeOf(PT)) + ' <button type="button" class="skucp" data-cp="' + esc(codeOf(PT)) + '" title="Copy the SKU" aria-label="Copy SKU ' + esc(codeOf(PT)) + '">⧉ Copy</button>' + (priceRaw(PT) && priceRaw(PT).cur !== 'EUR' ? ' · ' + esc(priceText(PT)) : '') + '</small></td><td>' + esc(MODEL_TAG[PT.model] || PT.model || '') + '</td>' +
             '<td class="n usbig">' + o.qty + '</td><td class="n">' + (up == null ? '<span class="pill err">no price</span>' : up.toFixed(2)) + '</td><td class="n usbig">' + (up == null ? '—' : o.eur.toFixed(2)) + '</td><td class="n">' + o.n + '</td><td class="mono">' + esc(o.last) + '</td><td class="nscell">' + nsCell(o.k) + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td></td><td colspan="2"><b>TOTAL · ' + G2.length + ' parts</b></td><td class="n"><b>' + tq + '</b></td><td></td><td class="n"><b>' + te.toFixed(2) + '</b></td><td class="n"><b>' + L.length + '</b></td><td></td><td></td></tr></tfoot>';
     }
@@ -1422,6 +1422,11 @@
     });
     qsa('#usTable tr[data-who]').forEach(function (tr) { tr.onclick = function () { $('usWho').value = tr.dataset.who; us.view = 'list'; renderUsed(); }; });
     qsa('#usTable tbody tr[data-sku]').forEach(function (tr) { tr.onclick = function () { if (P[tr.dataset.sku]) partDetail(tr.dataset.sku); }; });
+    qsa('#usTable [data-cp]').forEach(function (b) { b.onclick = function (e) {
+      e.stopPropagation(); var t = b.dataset.cp, done = function () { toast(t + ' copied', 'good'); b.textContent = '✓ Copied'; setTimeout(function () { b.textContent = '⧉ Copy'; }, 1500); };
+      (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(done,
+        function () { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (x) {} ta.remove(); });
+    }; });
   }
   $('usGo').onclick = function () { if (!$('usFrom').value || !$('usTo').value) return toast('Pick both dates', 'bad'); us.from = $('usFrom').value; us.to = $('usTo').value; if (us.from > us.to) { var t = us.from; us.from = us.to; us.to = t; } us.period = 'custom'; usLoad(); };
   $('usQ').addEventListener('input', renderUsed); $('usWho').addEventListener('change', renderUsed);

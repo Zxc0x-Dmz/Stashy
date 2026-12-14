@@ -488,6 +488,25 @@ Core.prototype.placeOrder = function (p) {
   return { ok: true, parts: n, version: this.s.version() };
 };
 
+/** NetSuite consumption: the take-outs of a part up to `to` are entered in NetSuite (done every Thursday, up to Wednesday night).
+ *  p.items = [{sku, to}]: to = ISO time to mark, '' to undo the last mark.  Settings nsRec = {sku: {t: up to when, p: the mark before}}.
+ *  Merged here (under the script lock) so two supervisors ticking at the same time both count. */
+Core.prototype.nsMark = function (p) {
+  var row = this.settingsRows_().filter(function (r) { return r.key === 'nsRec'; })[0], cur = {};
+  try { cur = (row && JSON.parse(row.value)) || {}; } catch (e) { cur = {}; }
+  (p.items || []).forEach(function (it) {
+    var sku = String(it.sku || '').trim(), to = String(it.to || '');
+    if (!sku) return;
+    if (to) {
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(to)) fail_('Bad date for ' + sku);
+      if (!cur[sku] || cur[sku].t < to) cur[sku] = { t: to, p: cur[sku] ? cur[sku].t : '' };
+    } else if (cur[sku]) {
+      if (cur[sku].p) cur[sku] = { t: cur[sku].p, p: '' }; else delete cur[sku];
+    }
+  });
+  return this.putSetting_('nsRec', JSON.stringify(cur), p.by);
+};
+
 Core.prototype.saveSetting = function (p) {
   var check = SETTING_CHECKS[String(p.key || '')], v = p.value;
   if (!check) fail_('Unknown setting ' + p.key);
@@ -703,6 +722,7 @@ Core.prototype.handle = function (op, p, who) {
     case 'markPrinted': return this.markPrinted(p);
     case 'saveMap': return this.saveMap(p);
     case 'saveSetting': return this.saveSetting(p);
+    case 'nsMark': return this.nsMark(p);
     case 'importConsumption': return this.importConsumption(p);
     case 'placeOrder': return this.placeOrder(p);
     case 'setPlace': return this.setPlace(p);

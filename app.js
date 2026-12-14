@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.02 (2026-12-11)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.03 (2026-12-14)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1308,6 +1308,7 @@
     else if (k === 'month') d0 = new Date(n.getFullYear(), n.getMonth(), 1);
     else if (k === 'last') { d0 = new Date(n.getFullYear(), n.getMonth() - 1, 1); d1 = new Date(n.getFullYear(), n.getMonth(), 0); }
     else if (k === 'year') d0 = new Date(n.getFullYear(), 0, 1);
+    else if (k === 'ns') { d1 = nsCutoff(); d0 = new Date(d1); d0.setDate(d1.getDate() - 6); }   // Thursday to Wednesday
     return [isoDay(d0), isoDay(d1)];
   }
   function usLoad() {
@@ -1348,9 +1349,30 @@
       o.n++; o.qty += x.qty; o.eur += x.eur || 0; if (x.eur == null) o.noPrice++; if (x.veh) o.vehs[x.veh] = 1; o.parts[x.p.sku] = 1; if (x.when > o.last) o.last = x.when; });
     return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.qty - a.qty; });
   }
+  /* NetSuite: consumption is entered every Thursday for the take-outs up to Wednesday night (Thursday's own go in next week).
+     A take-out is "in NetSuite" when it is not after its part's mark in Settings nsRec (core.js nsMark). */
+  function nsCutoff() { var d = new Date(); d.setHours(23, 59, 59, 999); d.setDate(d.getDate() - (((d.getDay() + 4) % 7) || 7)); return d; }   // last Wednesday before today, 23:59
+  function nsRec() { var r = ((snap && snap.settings) || []).filter(function (x) { return x.key === 'nsRec'; })[0]; try { return (r && JSON.parse(r.value)) || {}; } catch (e) { return {}; } }
+  function nsLine(m) { var t = new Date(m.ts).getTime(), r = nsRec()[m.sku]; return t > nsCutoff().getTime() ? 'next' : r && t <= new Date(r.t).getTime() ? 'done' : 'todo'; }
+  /** One part in the period shown: pieces taken up to the cutoff (due) and how many of them are not in NetSuite yet (todo). */
+  function nsState(sku) {
+    var o = { due: 0, todo: 0, next: 0 };
+    (us.rows || []).forEach(function (m) { if (m.sku !== sku) return; var d = String(m.ts).slice(0, 10), s = nsLine(m), q = Math.abs(num(m.qty)); if (d < us.from || d > us.to) return; if (s === 'next') { o.next += q; return; } o.due += q; if (s === 'todo') o.todo += q; });
+    return o;
+  }
+  function nsCell(sku) {
+    var s = nsState(sku);
+    if (!s.due) return '<span class="nsnext" title="Taken after Wednesday night: it goes in next Thursday\'s NetSuite entry">next week</span>';
+    return '<label class="nstick' + (s.todo ? '' : ' done') + '"><input type="checkbox" data-ns="' + esc(sku) + '"' + (s.todo ? '' : ' checked') + '> ' + (s.todo ? '<b>' + s.todo + '</b> to record' : 'In NetSuite') + '</label>' + (s.next ? '<small class="nsnext"> +' + s.next + ' next week</small>' : '');
+  }
+  function nsMark(skus, on) {
+    return api('nsMark', { items: skus.map(function (s) { return { sku: s, to: on ? nsCutoff().toISOString() : '' }; }) })
+      .then(function () { toast(on ? skus.length + (skus.length === 1 ? ' part' : ' parts') + ' marked as recorded in NetSuite' : 'NetSuite mark taken back', 'good'); return refresh(); })
+      .catch(function (e) { toast(e.message, 'bad'); }).then(renderUsed);
+  }
   function renderUsed() {
     if (!$('usTable')) return;
-    $('usPeriod').innerHTML = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['custom', '📅 Pick dates']].map(function (x) {
+    $('usPeriod').innerHTML = [['ns', '🧾 NetSuite batch'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['last', 'Last month'], ['year', 'This year'], ['custom', '📅 Pick dates']].map(function (x) {
       return '<button class="chip' + (us.period === x[0] ? ' on' : '') + '" data-up="' + x[0] + '">' + x[1] + '</button>'; }).join('');
     qsa('#usPeriod [data-up]').forEach(function (b) { b.onclick = function () { us.period = b.dataset.up; if (us.period !== 'custom') usLoad(); else renderUsed(); }; });
     $('usDates').style.display = us.period === 'custom' ? '' : 'none';
@@ -1370,9 +1392,9 @@
     $('usNote').textContent = us.note || (L.length ? '' : 'No take-outs in this period.');
     var h = '';
     if (us.view === 'list') {
-      h = '<thead><tr><th>Date & time</th><th>Who</th><th></th><th>Part</th><th>SKU</th><th>Model</th><th class="n">Qty</th><th class="n">Unit €</th><th>Box</th><th>Vehicle</th><th class="n">Value €</th></tr></thead><tbody>' +
-        L.map(function (x) { var PT = x.p, up = price(PT); return '<tr data-sku="' + esc(x.p.sku) + '"><td class="mono">' + esc(x.when) + '</td><td><b>' + esc(x.who) + '</b></td>' + '<td class="usph"><span class="pc-ph' + (PT.photo_id ? '" data-photo="' + esc(PT.photo_id) + '"' : ' none"') + '></span></td>' + '<td>' + esc(x.p.name) + '</td><td class="mono">' + esc(codeOf(x.p)) + '</td><td>' + esc(MODEL_TAG[x.p.model] || x.p.model || '') + '</td><td class="n">' + x.qty + '</td><td class="n">' + (up == null ? '—' : up.toFixed(2)) + '</td><td class="mono">' + esc(x.box) + '</td><td class="mono">' + esc(x.veh || '—') + '</td><td class="n">' + (x.eur == null ? '—' : x.eur.toFixed(2)) + '</td></tr>'; }).join('') +
-        '</tbody><tfoot><tr><td colspan="6"><b>TOTAL · ' + L.length + ' take-outs</b></td><td class="n"><b>' + tq + '</b></td><td colspan="3"></td><td class="n"><b>' + te.toFixed(2) + '</b></td></tr></tfoot>';
+      h = '<thead><tr><th>Date & time</th><th>Who</th><th></th><th>Part</th><th>SKU</th><th>Model</th><th class="n">Qty</th><th class="n">Unit €</th><th>Box</th><th>Vehicle</th><th class="n">Value €</th><th>NetSuite</th></tr></thead><tbody>' +
+        L.map(function (x) { var PT = x.p, up = price(PT); return '<tr data-sku="' + esc(x.p.sku) + '"><td class="mono">' + esc(x.when) + '</td><td><b>' + esc(x.who) + '</b></td>' + '<td class="usph"><span class="pc-ph' + (PT.photo_id ? '" data-photo="' + esc(PT.photo_id) + '"' : ' none"') + '></span></td>' + '<td>' + esc(x.p.name) + '</td><td class="mono">' + esc(codeOf(x.p)) + '</td><td>' + esc(MODEL_TAG[x.p.model] || x.p.model || '') + '</td><td class="n">' + x.qty + '</td><td class="n">' + (up == null ? '—' : up.toFixed(2)) + '</td><td class="mono">' + esc(x.box) + '</td><td class="mono">' + esc(x.veh || '—') + '</td><td class="n">' + (x.eur == null ? '—' : x.eur.toFixed(2)) + '</td><td>' + ({ done: '<span class="nsok">✓ In NetSuite</span>', todo: '<span class="nstodo">to record</span>', next: '<span class="nsnext">next week</span>' })[nsLine(x.m)] + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td colspan="6"><b>TOTAL · ' + L.length + ' take-outs</b></td><td class="n"><b>' + tq + '</b></td><td colspan="3"></td><td class="n"><b>' + te.toFixed(2) + '</b></td><td></td></tr></tfoot>';
     } else if (us.view === 'who') {
       var G = usGroup(L, function (x) { return x.who; });
       h = '<thead><tr><th>Who</th><th class="n">Take-outs</th><th class="n">Different parts</th><th class="n">Pieces</th><th class="n">Vehicles</th><th class="n">Value €</th><th>Last take-out</th></tr></thead><tbody>' +
@@ -1380,13 +1402,24 @@
         '</tbody><tfoot><tr><td><b>TOTAL</b></td><td class="n"><b>' + L.length + '</b></td><td></td><td class="n"><b>' + tq + '</b></td><td></td><td class="n"><b>' + te.toFixed(2) + '</b></td><td></td></tr></tfoot>';
     } else {
       var G2 = usGroup(L, function (x) { return x.p.sku; });
-      h = '<thead><tr><th></th><th>Part used</th><th>Model</th><th class="n">How many</th><th class="n">Unit cost €</th><th class="n">Total cost €</th><th class="n">Times taken</th><th>Last taken</th></tr></thead><tbody>' +
+      h = '<thead><tr><th></th><th>Part used</th><th>Model</th><th class="n">How many</th><th class="n">Unit cost €</th><th class="n">Total cost €</th><th class="n">Times taken</th><th>Last taken</th><th>🧾 NetSuite</th></tr></thead><tbody>' +
         G2.map(function (o) { var PT = o.x.p, up = price(PT);
           return '<tr data-sku="' + esc(o.k) + '" class="uspart">' + '<td class="usph usphbig"><span class="pc-ph' + (PT.photo_id ? '" data-photo="' + esc(PT.photo_id) + '"' : ' none"') + '></span></td>' + '<td><b>' + esc(PT.name) + '</b><small class="mono">' + esc(codeOf(PT)) + (priceRaw(PT) && priceRaw(PT).cur !== 'EUR' ? ' · ' + esc(priceText(PT)) : '') + '</small></td><td>' + esc(MODEL_TAG[PT.model] || PT.model || '') + '</td>' +
-            '<td class="n usbig">' + o.qty + '</td><td class="n">' + (up == null ? '<span class="pill err">no price</span>' : up.toFixed(2)) + '</td><td class="n usbig">' + (up == null ? '—' : o.eur.toFixed(2)) + '</td><td class="n">' + o.n + '</td><td class="mono">' + esc(o.last) + '</td></tr>'; }).join('') +
-        '</tbody><tfoot><tr><td></td><td colspan="2"><b>TOTAL · ' + G2.length + ' parts</b></td><td class="n"><b>' + tq + '</b></td><td></td><td class="n"><b>' + te.toFixed(2) + '</b></td><td class="n"><b>' + L.length + '</b></td><td></td></tr></tfoot>';
+            '<td class="n usbig">' + o.qty + '</td><td class="n">' + (up == null ? '<span class="pill err">no price</span>' : up.toFixed(2)) + '</td><td class="n usbig">' + (up == null ? '—' : o.eur.toFixed(2)) + '</td><td class="n">' + o.n + '</td><td class="mono">' + esc(o.last) + '</td><td class="nscell">' + nsCell(o.k) + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td></td><td colspan="2"><b>TOTAL · ' + G2.length + ' parts</b></td><td class="n"><b>' + tq + '</b></td><td></td><td class="n"><b>' + te.toFixed(2) + '</b></td><td class="n"><b>' + L.length + '</b></td><td></td><td></td></tr></tfoot>';
     }
     $('usTable').innerHTML = h; setTimeout(fillPhotos, 0);
+    var nsTodo = {}, nsQty = 0, cut = nsCutoff();
+    L.forEach(function (x) { if (nsLine(x.m) === 'todo') { nsTodo[x.p.sku] = 1; nsQty += x.qty; } });
+    var nsSkus = Object.keys(nsTodo), cutTxt = cut.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    $('usNs').innerHTML = '<span>🧾 <b>NetSuite</b> · entered every Thursday, for the take-outs up to <b>' + esc(cutTxt) + '</b> night.</span> ' +
+      (nsSkus.length ? '<span class="nstodo"><b>' + nsSkus.length + '</b> ' + (nsSkus.length === 1 ? 'part' : 'parts') + ' · <b>' + nsQty + '</b> pcs still to record</span><button type="button" class="pvbtn" id="nsAll">' + ic('i-check') + ' Mark all as recorded</button>'
+        : (L.length ? '<span class="nsok">✓ Everything shown up to then is in NetSuite</span>' : ''));
+    if ($('nsAll')) $('nsAll').onclick = function () { ask('Mark ' + nsSkus.length + ' parts (' + nsQty + ' pcs, take-outs up to ' + cutTxt + ') as recorded in NetSuite?', 'Mark recorded', function () { nsMark(nsSkus, true); }); };
+    qsa('#usTable [data-ns]').forEach(function (cb) {
+      cb.parentNode.onclick = function (e) { e.stopPropagation(); };   // the row itself opens the part
+      cb.onchange = function () { cb.disabled = true; nsMark([cb.dataset.ns], cb.checked); };
+    });
     qsa('#usTable tr[data-who]').forEach(function (tr) { tr.onclick = function () { $('usWho').value = tr.dataset.who; us.view = 'list'; renderUsed(); }; });
     qsa('#usTable tbody tr[data-sku]').forEach(function (tr) { tr.onclick = function () { if (P[tr.dataset.sku]) partDetail(tr.dataset.sku); }; });
   }
@@ -1398,8 +1431,8 @@
     var btn = this; btn.disabled = true;
     loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js').then(function () {
       var X = window.XLSX, wb = X.utils.book_new(), r2 = function (v) { return v == null ? '' : Math.round(v * 100) / 100; };
-      var rec = [['Take-out record · ' + us.from + ' to ' + us.to], [], ['Date', 'Time', 'Who', 'Part', 'NetSuite SKU', 'Model', 'Qty', 'Box', 'Vehicle', 'Unit price (EUR)', 'Value (EUR)', 'Value (AED)', 'Value (USD)']];
-      L.forEach(function (x) { var pr = price(x.p); rec.push([x.when.slice(0, 10), x.when.slice(11), x.who, x.p.name, codeOf(x.p), MODEL_TAG[x.p.model] || x.p.model || '', x.qty, x.box, x.veh, r2(pr), r2(x.eur), r2(x.eur == null ? null : x.eur * AED_PER_EUR), r2(x.eur == null ? null : x.eur * USD_PER_EUR)]); });
+      var rec = [['Take-out record · ' + us.from + ' to ' + us.to], [], ['Date', 'Time', 'Who', 'Part', 'NetSuite SKU', 'Model', 'Qty', 'Box', 'Vehicle', 'Unit price (EUR)', 'Value (EUR)', 'Value (AED)', 'Value (USD)', 'NetSuite']];
+      L.forEach(function (x) { var pr = price(x.p); rec.push([x.when.slice(0, 10), x.when.slice(11), x.who, x.p.name, codeOf(x.p), MODEL_TAG[x.p.model] || x.p.model || '', x.qty, x.box, x.veh, r2(pr), r2(x.eur), r2(x.eur == null ? null : x.eur * AED_PER_EUR), r2(x.eur == null ? null : x.eur * USD_PER_EUR), { done: 'In NetSuite', todo: 'To record', next: 'Next week' }[nsLine(x.m)]]); });
       var tq = L.reduce(function (a, x) { return a + x.qty; }, 0), te = L.reduce(function (a, x) { return a + (x.eur || 0); }, 0);
       rec.push([]); rec.push(['TOTAL', '', L.length + ' take-outs', '', '', '', tq, '', '', '', r2(te), r2(te * AED_PER_EUR), r2(te * USD_PER_EUR)]);
       var w1 = X.utils.aoa_to_sheet(rec); w1['!cols'] = [{ wch: 11 }, { wch: 7 }, { wch: 16 }, { wch: 40 }, { wch: 14 }, { wch: 10 }, { wch: 6 }, { wch: 13 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
@@ -1408,8 +1441,8 @@
       usGroup(L, function (x) { return x.who; }).forEach(function (o) { byWho.push([o.k, o.n, Object.keys(o.parts).length, o.qty, Object.keys(o.vehs).length, r2(o.eur), o.last]); });
       var w2 = X.utils.aoa_to_sheet(byWho); w2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 8 }, { wch: 9 }, { wch: 12 }, { wch: 17 }];
       X.utils.book_append_sheet(wb, w2, 'By person');
-      var byPart = [['Part', 'NetSuite SKU', 'Model', 'How many', 'Unit cost (EUR)', 'Total cost (EUR)', 'Total cost (AED)', 'Times taken', 'Last taken']];
-      usGroup(L, function (x) { return x.p.sku; }).forEach(function (o) { var up = price(o.x.p); byPart.push([o.x.p.name, codeOf(o.x.p), MODEL_TAG[o.x.p.model] || o.x.p.model || '', o.qty, r2(up), up == null ? '' : r2(o.eur), up == null ? '' : r2(o.eur * AED_PER_EUR), o.n, o.last]); });
+      var byPart = [['Part', 'NetSuite SKU', 'Model', 'How many', 'Unit cost (EUR)', 'Total cost (EUR)', 'Total cost (AED)', 'Times taken', 'Last taken', 'To record in NetSuite']];
+      usGroup(L, function (x) { return x.p.sku; }).forEach(function (o) { var up = price(o.x.p); byPart.push([o.x.p.name, codeOf(o.x.p), MODEL_TAG[o.x.p.model] || o.x.p.model || '', o.qty, r2(up), up == null ? '' : r2(o.eur), up == null ? '' : r2(o.eur * AED_PER_EUR), o.n, o.last, nsState(o.k).todo || '']); });
       var w3 = X.utils.aoa_to_sheet(byPart); w3['!cols'] = [{ wch: 40 }, { wch: 14 }, { wch: 10 }, { wch: 7 }, { wch: 8 }, { wch: 12 }, { wch: 17 }];
       X.utils.book_append_sheet(wb, w3, 'By part');
       X.writeFile(wb, 'Take-outs ' + us.from + ' to ' + us.to + '.xlsx');

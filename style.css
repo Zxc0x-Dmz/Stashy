@@ -1677,3 +1677,14 @@ html:not(.site-UAE) #tabs [data-tab="auh"], html:not(.site-UAE) .uae-only, html:
 html:not(.site-UAE) .auhf, html:not(.site-UAE) .auhn, html:not(.site-UAE) [data-l="AUH"], html:not(.site-UAE) [data-shs="AUH"],
 html:not(.site-UAE) [data-cs="AUH"], html:not(.site-UAE) [data-rs2="AUH"] { display: none !important; }
 .repbar button span { color: inherit; font-size: inherit; }   /* .repbar span greys the description, not button text */
+
+/* 4.03 · NetSuite: which take-outs are already entered in NetSuite (every Thursday, up to Wednesday night) */
+.nsbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--blue-bg); color: var(--blue-ink); border: 1px solid var(--blue-bd); font-size: var(--fs-sm); }
+.nsbar:empty { display: none; }
+.nsbar .pvbtn { margin-left: auto; }
+.nstick { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--amber-bg); color: var(--amber-ink); border: 1px solid var(--amber-bd); cursor: pointer; white-space: nowrap; font-size: var(--fs-sm); }
+.nstick input { width: 20px; height: 20px; margin: 0; accent-color: var(--good); cursor: pointer; }
+.nstick.done { background: var(--green-bg); color: var(--green-ink); border-color: var(--green-bd); }
+.nsok { color: var(--green-ink); font-weight: 600; white-space: nowrap; }
+.nstodo { color: var(--amber-ink); font-weight: 600; white-space: nowrap; }
+.nsnext { color: var(--mute); font-size: var(--fs-xs); white-space: nowrap; }

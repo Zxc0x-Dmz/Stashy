@@ -429,7 +429,9 @@ body.sup .sup-hide { display: none !important; }
 
 /* Mixed boxes */
 .pickbox.shared small { color: var(--amber-ink); }
-.lab .lmix { font-size: 8.5pt; line-height: 1.15; }
+.lab .lmix { font-size: 8.5pt; line-height: 1.15; min-height: 0; overflow: hidden; }
+.lab .lmix div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab .lrs { display: none; }
 .lab .lmixlist { font-size: 13pt; line-height: 1.35; }
 .lab .lmixlist span { font-size: 9pt; color: #555; }
 
@@ -459,7 +461,6 @@ body.sup .sup-hide { display: none !important; }
 .pvpages .page { width: 210mm; height: 297mm; background: #fff; display: grid; margin-bottom: 4mm; box-shadow: 0 1px 4px rgba(0,0,0,.25); overflow: hidden; }
 .pvwrap.one { background: var(--soft); display: block; overflow: hidden; max-height: none; }
 .pvone { transform-origin: top left; display: grid; background: #fff; }
-.pvone .lab { margin: 0; }
 
 /* Stock report */
 .repbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border: 1px solid var(--line); background: #fff; border-radius: var(--r-md); padding: 10px 12px; margin: 8px 0 12px; }
@@ -545,7 +546,11 @@ body.sup .sup-hide { display: none !important; }
 .roll .lab.plab .pm { background: #000 !important; border-color: #000 !important; color: #fff !important; }
 .roll .lab.plab .pn { font-size: 10pt; }
 .roll .lab.plab .ps { font-size: 11pt; font-weight: 800; }
-.roll .lab .lrack { display: none; }   /* the box code already says rack, shelf and box */
+.roll .lab .lrl { display: none; } .roll .lab .lrs { display: block; font-size: 6pt; font-weight: 800; color: #000; margin: 0; line-height: 1.1; letter-spacing: 0; white-space: nowrap; }
+.roll .lab .lrs b { font-size: 7pt; }
+.roll .lab .lmix { font-size: 6.3pt; font-weight: 700; line-height: 1; }
+.roll .lab .lloc { line-height: 1; }
+.roll .lab .lmix div { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .roll .lab .lt { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .pvpages:has(.page.land) { width: 297mm; }
 .tote { margin: 4mm; border-width: 1.6mm; border-radius: 3mm; }
@@ -906,7 +911,7 @@ body:has(#modal:not(.hidden)) #selBar, body:has(#modal:not(.hidden)) #dragBar { 
 
 /* bin / part sticker sheets: the outer columns keep clear of the paper edge (printers cannot print the last few mm) */
 :root { --edge: 4mm; }
-.page .lab.edgeL { margin-left: calc(1.2mm + var(--edge)); }
+.page .lab.edgeL, .pvone .lab.edgeL { margin-left: calc(1.2mm + var(--edge)); }
 .page .lab.edgeR { margin-right: calc(1.2mm + var(--edge)); }
 
 /* ===== Phone layout (3.06): nothing squeezed; tabs swipe sideways, buttons get room ===== */

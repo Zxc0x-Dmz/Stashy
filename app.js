@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.06 (2026-12-14)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.07 (2026-12-17)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -5332,12 +5332,23 @@
     var wrap = document.querySelector('#modalBody .pvwrap'), box = document.querySelector('#modalBody .pvone');
     setTimeout(function () { var k = Math.min(3, (wrap.clientWidth - 6) / box.offsetWidth); box.style.transform = 'scale(' + k + ')'; wrap.style.height = Math.ceil(box.offsetHeight * k + 6) + 'px'; }, 0);
   }
+  function setLayout(v) { $('labelLayout').value = v; localStorage.setItem('inv.labelLayout', v); renderLabels(); }
+  /** Size picker inside a sticker preview: the preview and its Print button always use the same size. */
+  function pvSizePick() { return '<label class="lbl" for="pvLay">Print on</label><select id="pvLay">' + $('labelLayout').innerHTML + '</select>'; }
+  function bindPvSize(redraw) { $('pvLay').value = $('labelLayout').value; $('pvLay').onchange = function () { setLayout(this.value); redraw(); }; }
+  /** A sticker exactly as it prints alone: on A4 it lands in the first column, which stays clear of the paper edge. */
+  function pvFirst(html) {
+    if ($('labelLayout').value === 'roll') return html;
+    document.documentElement.style.setProperty('--edge', (Number(localStorage.getItem('inv.labelEdge') || 4)) + 'mm');
+    return html.replace('class="lab', 'class="lab edgeL');
+  }
   function previewPart(sku) {
     var p = P[sku]; if (!p) return;
     var L4 = LAYOUTS[$('labelLayout').value], w = L4[2], h = L4[3];
-    modal('<h3 class="formtitle">' + esc(p.name) + ' · part label</h3><div class="pvwrap one"><div class="pvone' + (L4 === LAYOUTS.roll ? ' roll' : '') + '" style="width:' + w + 'mm;height:' + h + 'mm">' + partLabel(p) + '</div></div>' +
+    modal('<h3 class="formtitle">' + esc(p.name) + ' · part label</h3><div class="pvwrap one"><div class="pvone' + (L4 === LAYOUTS.roll ? ' roll' : '') + '" style="width:' + w + 'mm;height:' + h + 'mm">' + pvFirst(partLabel(p)) + '</div></div>' + pvSizePick() +
       '<p class="hint">Real size ' + w + ' × ' + h + ' mm (' + esc($('labelLayout').selectedOptions[0].textContent) + '), shown bigger. Scanning the barcode opens this part.</p>' +
       '<div class="btns"><button type="button" class="big" data-x="close">Close</button><button type="button" class="big go" data-x="stay" id="ppPrint">Print this one</button></div>');
+    bindPvSize(function () { previewPart(sku); });
     $('ppPrint').onclick = function () { closeModal(); lbSel = {}; lbSel[p.sku] = true; $('labelPrint').onclick(); };
     var wrap = document.querySelector('#modalBody .pvwrap'), one = document.querySelector('#modalBody .pvone');
     setTimeout(function () { var s = Math.min(3, (wrap.clientWidth - 6) / one.offsetWidth); one.style.transform = 'scale(' + s + ')'; wrap.style.height = Math.ceil(one.offsetHeight * s + 6) + 'px'; }, 0);
@@ -5345,7 +5356,7 @@
 
   /** A box for the Labels tab.  Boxes are never dropped: an emptied box keeps its code and label (empty: true),
    *  so a damaged sticker can always be printed again. */
-  var CODE_TO_MODEL = { C1: 'NB3', A200: 'NB2', OK: 'OK4', UNI: 'UNI' };   // box code prefix -> model (CODE_MODEL is the other way round)
+  var CODE_TO_MODEL = { C1: 'NB3', A200: 'NB2', OK: 'OK4', SN1: 'SN1', UNI: 'UNI' };   // box code prefix -> model (CODE_MODEL is the other way round)
   function labelBox(k) {
     var rows = inBox(k); if (rows.length) return { loc: k, type: rows[0].type, rows: rows, model: P[rows[0].sku].model };
     var any = BOXES[k] || []; if (!any.length) return null;
@@ -5354,7 +5365,7 @@
   }
   function labelNotPrinted(b) { return b.empty ? !b.printed : b.rows.some(function (r) { return !r.label_printed; }); }
   /** Rack place printed on a box sticker ("RACK R11 · SHELF 2 · BOX 3"), empty when the box has no place yet. */
-  function labelPlace(loc) { var pl = placeOf(loc), sp = pl && rackSpot(rackOn(mapData(), pl.rack)); return pl ? '<div class="lrack">' + (sp === 'DRAWER' ? '🗄 DRAWERS <b>' + esc(rackNoOf(pl.rack)) + '</b> · ROW ' + pl.shelf + ' · NO ' + pl.slot : (sp === 'WALL' ? '▦ WALL <b>' : '📍 RACK <b>') + esc(rackNoOf(pl.rack)) + '</b> · SHELF ' + pl.shelf + ' · BOX ' + pl.slot) + '</div>' : ''; }
+  function labelPlace(loc) { var pl = placeOf(loc), sp = pl && rackSpot(rackOn(mapData(), pl.rack)); return pl ? '<div class="lrack lrs"><b>' + esc(rackNoOf(pl.rack)) + '</b>' + (sp === 'DRAWER' ? ' · ROW ' + pl.shelf + ' · NO ' : ' · S' + pl.shelf + ' · BOX ') + pl.slot + '</div><div class="lrack lrl">' + (sp === 'DRAWER' ? '🗄 DRAWERS <b>' + esc(rackNoOf(pl.rack)) + '</b> · ROW ' + pl.shelf + ' · NO ' + pl.slot : (sp === 'WALL' ? '▦ WALL <b>' : '📍 RACK <b>') + esc(rackNoOf(pl.rack)) + '</b> · SHELF ' + pl.shelf + ' · BOX ' + pl.slot) + '</div>' : ''; }
   function emptyLabel(b) {
     var m = MODELS[b.model] || { name: '' }, tote = b.type === 'TOTE';
     return '<div class="lab' + (tote ? ' tote' : '') + ' c-' + b.model + '"><div class="lh"><span>' + (tote ? 'WHITE BOX · ' : '') + esc(m.name || '') + '</span><span>' + esc(b.loc) + '</span></div>' +
@@ -5608,7 +5619,7 @@
     var p = P[b.rows[0].sku], m = MODELS[p.model], mixed = b.rows.length > 1;
     return '<div class="lab c-' + p.model + '"><div class="lh"><span>' + esc(m.name) + '</span><span>' + (mixed ? 'MIXED · ' + b.rows.length : esc(p.system) + ' · ' + esc(p.abc)) + '</span></div>' +
       '<div class="lb"><div class="lq">' + qrSvg(b.loc) + '</div><div class="lt">' +
-      (mixed ? '<div class="lname lmix">' + b.rows.map(function (l) { return esc(P[l.sku].name); }).join(' · ') + '</div>'
+      (mixed ? '<div class="lmix">' + b.rows.slice(0, b.rows.length > 3 ? 2 : 3).map(function (l) { return '<div>' + esc(P[l.sku].name) + '</div>'; }).join('') + (b.rows.length > 3 ? '<div>+ ' + (b.rows.length - 2) + ' more parts</div>' : '') + '</div>'
              : '<div class="lsku">' + esc(codeOf(p)) + '</div><div class="lname">' + esc(p.name) + '</div>') +
       '<div class="lloc">' + esc(b.loc) + '</div>' + labelPlace(b.loc) + '</div></div></div>';
   }
@@ -5661,7 +5672,7 @@
       return out + labelPages('BIN', bins.slice(bi));
     }
     if (kind === 'BIN' || kind === 'PART' || kind === 'CARTON') {
-      var lay = rollOnce ? 'roll' : $('labelLayout').value; rollOnce = false;   // the label printer button prints roll stickers whatever the dropdown says
+      var lay = $('labelLayout').value;
       var L4 = LAYOUTS[lay], cols = L4[0], rows = L4[1], w = L4[2], h = L4[3], per = cols * rows;
       var one = function (r) { return kind === 'PART' ? partLabel(r.part) : kind === 'CARTON' ? cartonLabel(r) : binLabel(r); };
       if (lay === 'roll') return chosen.map(function (r) { return '<div class="page roll">' + one(r) + '</div>'; }).join('');
@@ -5700,7 +5711,7 @@
   /** On-screen preview of the A4 sticker sheets, exactly as they will print, scaled to fit the screen. */
   function showPreview(html, title, after) {
     modal('<h3 class="formtitle">' + title + '</h3><div class="pvwrap"><div class="pvpages">' + html + '</div></div>' +
-      '<p class="hint">Preview of the A4 sticker sheet' + (lbMode === 'BIN' ? ' (' + esc($('labelLayout').selectedOptions[0].textContent) + ')' : '') + '. Nothing is printed yet.</p>' +
+      '<p class="hint">Preview of the stickers' + (lbMode === 'BIN' ? ' (' + esc($('labelLayout').selectedOptions[0].textContent) + ')' : '') + '. Nothing is printed yet.</p>' +
       '<div class="btns"><button type="button" class="big" data-x="close">Close</button>' + (after ? '<button type="button" class="big go" data-x="stay" id="pvPrint">Print these</button>' : '') + '</div>');
     var wrap = document.querySelector('#modalBody .pvwrap'), pages = document.querySelector('#modalBody .pvpages');
     var fit = function () {   // whole sheet visible: fit the width, and a landscape sheet also the height
@@ -6140,9 +6151,10 @@
     var kind = b.type === 'TOTE' ? 'TOTE' : 'BIN';
     withQr().then(function () {
       var L4 = LAYOUTS[$('labelLayout').value], w = kind === 'BIN' ? L4[2] : 148.5, h = kind === 'BIN' ? L4[3] : 105;
-      modal('<h3 class="formtitle mono">' + esc(b.loc) + ' · sticker</h3><div class="pvwrap one"><div class="pvone' + (kind === 'BIN' && L4 === LAYOUTS.roll ? ' roll' : '') + '" style="width:' + w + 'mm;height:' + h + 'mm">' + (kind === 'BIN' ? binLabel(b) : toteLabel(b)) + '</div></div>' +
+      modal('<h3 class="formtitle mono">' + esc(b.loc) + ' · sticker</h3><div class="pvwrap one"><div class="pvone' + (kind === 'BIN' && L4 === LAYOUTS.roll ? ' roll' : '') + '" style="width:' + w + 'mm;height:' + h + 'mm">' + (kind === 'BIN' ? pvFirst(binLabel(b)) : toteLabel(b)) + '</div></div>' + (kind === 'BIN' ? pvSizePick() : '') +
         '<p class="hint">' + (kind === 'BIN' ? 'Real size ' + w + ' × ' + h + ' mm (' + esc($('labelLayout').selectedOptions[0].textContent) + '), shown bigger.' : 'White box label: 148.5 × 105 mm, 4 per A4 landscape sheet.') + '</p>' +
         '<div class="btns"><button type="button" class="big" data-x="close">Close</button><button type="button" class="big go" data-x="stay" id="pvOnePrint">Print this one</button></div>');
+      if (kind === 'BIN') bindPvSize(function () { previewOne(loc); });
       $('pvOnePrint').onclick = function () {
         closeModal(); lbMode = kind; lbSel = {}; lbSel[b.loc] = true;
         qsa('#labelSeg button').forEach(function (x) { x.classList.toggle('on', x.dataset.lb === lbMode); });
@@ -6154,10 +6166,9 @@
     });
   }
 
-  var rollOnce = false;
   $('labelRoll').onclick = function () {
     if (!selectedForPrint().length) return toast('Tick the labels to print first', 'bad');
-    rollOnce = true; $('labelPrint').onclick();
+    setLayout('roll'); $('labelPrint').onclick();   // the size stays on the label printer, so every preview after this matches the print
   };
   if (window.innerWidth > 700) $('lbSet').open = true;   // desktop: settings shown as before; phone: folded
   $('labelPrint').onclick = function () {

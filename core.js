@@ -265,14 +265,16 @@ Core.prototype.deleteBox = function (p) {
   return { ok: true, deleted: id, version: this.s.version() };
 };
 
-/** A part that is no longer kept in a box (supervisor, only at 0 pieces).  The box, its place and its other parts stay.  p = {loc, sku} */
+/** Take one part off a box (supervisor).  The part itself, the box, its place and its other parts stay.  Pieces left are logged as ADJUST (taken off).
+ *  p = {loc, sku, qty}: qty = the pieces the supervisor saw, so stock that changed meanwhile is never removed unseen. */
 Core.prototype.removeFromBox = function (p) {
-  var row = p.sku && this.findLoc_(p.loc, p.sku), id = normLoc_(p.loc);
+  var row = p.sku && this.findLoc_(p.loc, p.sku), id = normLoc_(p.loc), now = this.nowIso(), q = row ? Math.round(num_(row.qty)) : 0;
   if (!row) fail_(id + ' has no ' + p.sku);
-  if (num_(row.qty) !== 0) fail_(id + ' still has ' + num_(row.qty) + ' of it. Only a part with 0 pieces can be removed.');
+  if (q !== Math.round(num_(p.qty))) fail_(id + ' now has ' + q + ' of it. Reload and check before deleting it.');
+  if (q !== 0) this.log_({ id: 'DEL-' + id + '-' + row.sku + '-' + Date.now(), ts: now, type: 'ADJUST', sku: row.sku, to_loc: id, qty: -q, mechanic: p.by, note: 'Deleted from box, had ' + q, device: p.device });
   this.labelOutdated_(id);
   if (this.boxRows_(id).length > 1) this.s.clear('Locations', row);
-  else this.s.update('Locations', row, { sku: '', min: 0, sealed_date: '', last_count: '' });   // the last part: keep the empty box
+  else this.s.update('Locations', row, { sku: '', qty: 0, min: 0, sealed_date: '', last_count: '' });   // the last part: keep the empty box
   this.s.bump();
   return { ok: true, version: this.s.version() };
 };

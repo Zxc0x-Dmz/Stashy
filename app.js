@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.08 (2026-12-17)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.09 (2026-12-17)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2259,7 +2259,7 @@
   function askDeleteBox(loc) {
     loc = normLoc_(loc);
     var rows = inBox(loc), pcs = rows.reduce(function (a, r) { return a + num(r.qty); }, 0);
-    modal('<h3 class="formtitle">🗑 Delete box ' + esc(loc) + '?</h3>' +
+    modal('<h3 class="formtitle">🗑 Delete the whole box ' + esc(loc) + '?</h3>' +
       '<p class="hint">' + (rows.length ? rows.map(function (r) { return esc(P[r.sku].name) + ' <b>(' + num(r.qty) + ')</b>'; }).join(' · ') : '<i>empty</i>') + '</p>' +
       '<div class="warn">Only for a box made by mistake. The box, its place and its label are removed.' + (pcs ? ' The <b>' + pcs + ' pcs</b> in it are taken off the stock (History shows "Box deleted").' : '') + '<br>Wrong number only? Use <b>✏ Fix quantity</b> instead.</div>' +
       '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big bad" data-x="stay" id="delGo"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete</button></div>');
@@ -6031,21 +6031,21 @@
     var rows = inBox(loc), pl = placeOf(loc), pcs = rows.reduce(function (a, r) { return a + num(r.qty); }, 0);
     return '<div class="bxinfo"><div class="bxh"><b class="mono">' + esc(loc) + '</b>' + kindTag(kindOf(loc)) + (pl ? '<span class="hint" style="margin:0">Shelf ' + pl.shelf + ' · box ' + pl.slot + '</span>' : '') + '<span class="bxpcs">' + pcs + ' pcs</span></div>' +
       (rows.length ? rows.map(function (r) { var p = P[r.sku];
-        return '<div class="bxrow"><span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span><span class="bxn"><b>' + esc(p.name) + '</b><small class="mono">' + esc(codeOf(p)) + ' · ' + esc(MODEL_TAG[p.model] || p.model) + '</small></span><span class="bxq">' + num(r.qty) + '<small>pcs</small></span>' + (isSup() && num(r.qty) === 0 ? '<button type="button" class="pvbtn" data-bxr="' + esc(r.sku) + '" data-bxl="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button>' : '') + '</div>'; }).join('')
+        return '<div class="bxrow"><span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span><span class="bxn"><b>' + esc(p.name) + '</b><small class="mono">' + esc(codeOf(p)) + ' · ' + esc(MODEL_TAG[p.model] || p.model) + '</small></span><span class="bxq">' + num(r.qty) + '<small>pcs</small></span>' + (isSup() ? '<button type="button" class="pvbtn" data-bxr="' + esc(r.sku) + '" data-bxl="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item</button>' : '') + '</div>'; }).join('')
         : '<p class="hint">Empty box</p>') +
-      '<div class="bxbtns">' + (open ? '<button type="button" class="pvbtn" data-bxo="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Open</button>' : '') + '<button type="button" class="pvbtn" data-bxm="' + esc(loc) + '">⇄ Move some parts</button>' + (isSup() ? '<button type="button" class="pvbtn" data-bxd="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete box</button>' : '') + '</div></div>';
+      '<div class="bxbtns">' + (open ? '<button type="button" class="pvbtn" data-bxo="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Open</button>' : '') + '<button type="button" class="pvbtn" data-bxm="' + esc(loc) + '">⇄ Move some parts</button>' + (isSup() ? '<button type="button" class="pvbtn" data-bxd="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button>' : '') + '</div></div>';
   }
   function bindBoxInfo(el, after) {
     if (!el) return;
     qsa('[data-bxo]', el).forEach(function (b) { b.onclick = function () { whereBox(b.dataset.bxo); }; });
     qsa('[data-bxm]', el).forEach(function (b) { b.onclick = function () { askMoveParts(b.dataset.bxm, after); }; });
     qsa('[data-bxr]', el).forEach(function (b) { b.onclick = function () {
-      var loc = b.dataset.bxl, sku = b.dataset.bxr, name = P[sku].name;
-      ask('Remove ' + name + ' (0 pcs) from box ' + loc + '? The part stays in your parts list.', 'Remove', function () {
-        api('removeFromBox', { loc: loc, sku: sku }).then(function () { toast(name + ' removed from ' + loc + '. Print a new sticker.', 'good'); return refresh(); })
+      var loc = b.dataset.bxl, sku = b.dataset.bxr, name = P[sku].name, q = num((lk(loc, sku) || {}).qty);
+      ask('Delete only ' + name + ' from box ' + loc + '? The box, its other parts and your parts list stay the same.' + (q ? ' ⚠ The ' + q + ' pcs in this box are taken off your stock. If they go to another box, use Move some parts instead.' : ''), q ? 'Delete, take off ' + q + ' pcs' : 'Delete item', function () {
+        api('removeFromBox', { loc: loc, sku: sku, qty: q, device: cfg.device }).then(function () { toast(name + ' deleted from ' + loc + '. Print a new sticker.', 'good'); return refresh(); })
           .then(function () { if (after) after(); })
           .catch(function (e) { toast(/Unknown request/.test(e.message || '') ? 'The server needs the new backend files first (paste and deploy).' : (e.business ? e.message : 'Needs a connection. Try again.'), 'bad'); });
-      });
+      }, true);
     }; });
     qsa('[data-bxd]', el).forEach(function (b) { b.onclick = function () { askDeleteBox(b.dataset.bxd); }; });
     setTimeout(fillPhotos, 0);
@@ -6144,7 +6144,7 @@
       '<p class="hint">Yellow = this box. <b>Tap</b> another box to pick it · <b>drag</b> a box onto another spot to swap them, then <b>💾 Save</b>.</p>' +
       '<div class="btns"><button type="button" class="big" data-x="close">Close</button>' + (rows.length ? '<button type="button" class="big go" data-x="stay" id="whWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button>' : '') + '</div>' +
       '<p class="hint" style="text-align:center"><button type="button" class="pvbtn" id="whMove"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Change place</button> <button type="button" class="pvbtn" id="whParts">⇄ Move some parts</button>' +
-      (isSup() ? ' <button type="button" class="pvbtn" id="whFix"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity</button> <button type="button" class="pvbtn" id="whDel"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete box</button>' : '') + '</p>');
+      (isSup() ? ' <button type="button" class="pvbtn" id="whFix"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity</button> <button type="button" class="pvbtn" id="whDel"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button>' : '') + '</p>');
     if ($('whFix')) $('whFix').onclick = function () { if (!rows.length) return toast('The box is empty', 'bad'); askRemove(rows[0].sku, loc); };
     if ($('whDel')) $('whDel').onclick = function () { askDeleteBox(loc); };
     if ($('whWay')) $('whWay').onclick = function () { closeModal(); showWay(rows[0].sku, loc); };

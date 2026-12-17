@@ -265,6 +265,18 @@ Core.prototype.deleteBox = function (p) {
   return { ok: true, deleted: id, version: this.s.version() };
 };
 
+/** A part that is no longer kept in a box (supervisor, only at 0 pieces).  The box, its place and its other parts stay.  p = {loc, sku} */
+Core.prototype.removeFromBox = function (p) {
+  var row = p.sku && this.findLoc_(p.loc, p.sku), id = normLoc_(p.loc);
+  if (!row) fail_(id + ' has no ' + p.sku);
+  if (num_(row.qty) !== 0) fail_(id + ' still has ' + num_(row.qty) + ' of it. Only a part with 0 pieces can be removed.');
+  this.labelOutdated_(id);
+  if (this.boxRows_(id).length > 1) this.s.clear('Locations', row);
+  else this.s.update('Locations', row, { sku: '', min: 0, sealed_date: '', last_count: '' });   // the last part: keep the empty box
+  this.s.bump();
+  return { ok: true, version: this.s.version() };
+};
+
 /** Many locations at once (year-end count / first load).  p = {rows: [{loc, sku, qty, min}], by} */
 Core.prototype.saveLocations = function (p) {
   var self = this, results = [];
@@ -727,6 +739,7 @@ Core.prototype.handle = function (op, p, who) {
     case 'placeOrder': return this.placeOrder(p);
     case 'setPlace': return this.setPlace(p);
     case 'deleteBox': return this.deleteBox(p);
+    case 'removeFromBox': return this.removeFromBox(p);
     case 'history': return this.history(p);
     case 'usage': return this.usage(p);
     case 'addStaff': return this.addStaff(p);

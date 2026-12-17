@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.07 (2026-12-17)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.08 (2026-12-17)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6031,7 +6031,7 @@
     var rows = inBox(loc), pl = placeOf(loc), pcs = rows.reduce(function (a, r) { return a + num(r.qty); }, 0);
     return '<div class="bxinfo"><div class="bxh"><b class="mono">' + esc(loc) + '</b>' + kindTag(kindOf(loc)) + (pl ? '<span class="hint" style="margin:0">Shelf ' + pl.shelf + ' · box ' + pl.slot + '</span>' : '') + '<span class="bxpcs">' + pcs + ' pcs</span></div>' +
       (rows.length ? rows.map(function (r) { var p = P[r.sku];
-        return '<div class="bxrow"><span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span><span class="bxn"><b>' + esc(p.name) + '</b><small class="mono">' + esc(codeOf(p)) + ' · ' + esc(MODEL_TAG[p.model] || p.model) + '</small></span><span class="bxq">' + num(r.qty) + '<small>pcs</small></span></div>'; }).join('')
+        return '<div class="bxrow"><span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span><span class="bxn"><b>' + esc(p.name) + '</b><small class="mono">' + esc(codeOf(p)) + ' · ' + esc(MODEL_TAG[p.model] || p.model) + '</small></span><span class="bxq">' + num(r.qty) + '<small>pcs</small></span>' + (isSup() && num(r.qty) === 0 ? '<button type="button" class="pvbtn" data-bxr="' + esc(r.sku) + '" data-bxl="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button>' : '') + '</div>'; }).join('')
         : '<p class="hint">Empty box</p>') +
       '<div class="bxbtns">' + (open ? '<button type="button" class="pvbtn" data-bxo="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Open</button>' : '') + '<button type="button" class="pvbtn" data-bxm="' + esc(loc) + '">⇄ Move some parts</button>' + (isSup() ? '<button type="button" class="pvbtn" data-bxd="' + esc(loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete box</button>' : '') + '</div></div>';
   }
@@ -6039,6 +6039,14 @@
     if (!el) return;
     qsa('[data-bxo]', el).forEach(function (b) { b.onclick = function () { whereBox(b.dataset.bxo); }; });
     qsa('[data-bxm]', el).forEach(function (b) { b.onclick = function () { askMoveParts(b.dataset.bxm, after); }; });
+    qsa('[data-bxr]', el).forEach(function (b) { b.onclick = function () {
+      var loc = b.dataset.bxl, sku = b.dataset.bxr, name = P[sku].name;
+      ask('Remove ' + name + ' (0 pcs) from box ' + loc + '? The part stays in your parts list.', 'Remove', function () {
+        api('removeFromBox', { loc: loc, sku: sku }).then(function () { toast(name + ' removed from ' + loc + '. Print a new sticker.', 'good'); return refresh(); })
+          .then(function () { if (after) after(); })
+          .catch(function (e) { toast(/Unknown request/.test(e.message || '') ? 'The server needs the new backend files first (paste and deploy).' : (e.business ? e.message : 'Needs a connection. Try again.'), 'bad'); });
+      });
+    }; });
     qsa('[data-bxd]', el).forEach(function (b) { b.onclick = function () { askDeleteBox(b.dataset.bxd); }; });
     setTimeout(fillPhotos, 0);
   }
@@ -6122,10 +6130,9 @@
     var pl = placeOf(loc), m = mapData(), r = pl && rackOn(m, pl.rack), rows = inBox(loc);
     var what = rows.map(function (x) { return esc(P[x.sku].name) + ' <b>(' + num(x.qty) + ')</b>'; }).join(' · ') || '<i>empty now</i>';
     if (!pl || !r) {
-      modal('<h3 class="formtitle">📍 Where is ' + esc(loc) + '?</h3><p class="hint">' + what + '</p><div class="warn">This box has no place on a rack yet.</div>' +
-        '<div class="btns"><button type="button" class="big" data-x="close">Close</button><button type="button" class="big ok" data-x="stay" id="whSet"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Set its place</button></div>' +
-        (isSup() ? '<p class="hint" style="text-align:center"><button type="button" class="pvbtn" id="whDel"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete box</button></p>' : ''));
-      if ($('whDel')) $('whDel').onclick = function () { askDeleteBox(loc); };
+      modal('<h3 class="formtitle">📍 Where is ' + esc(loc) + '?</h3><div class="warn">This box has no place on a rack yet.</div><div id="whInfo">' + boxInfoHtml(loc, false) + '</div>' +
+        '<div class="btns"><button type="button" class="big" data-x="close">Close</button><button type="button" class="big ok" data-x="stay" id="whSet"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Set its place</button></div>');
+      bindBoxInfo($('whInfo'), function () { whereBox(loc); }); setTimeout(fillPhotos, 0);
       $('whSet').onclick = function () { askPlace(loc, function () { whereBox(loc); }); };
       return;
     }

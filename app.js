@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.52 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.53 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1009,6 +1009,7 @@
     var ver = load('inv.photoVer', {}), used = {};
     (snap.parts || []).forEach(function (p) { photosOf(p).forEach(function (id) { used[id] = 1; }); });
     photoSyncRun = api('photoList').then(function (r) {
+      photoListMem = { list: r.list || [], at: Date.now() };
       var need = (r.list || []).filter(function (x) { return used[x[0]] && ver[x[0]] !== x[1]; });
       var done = 0, step = function () {
         if (done >= need.length) return;
@@ -1048,13 +1049,14 @@
         if (photosOf(P[sku]).length) { var nid = photosOf(P[sku])[Math.min(i, photosOf(P[sku]).length - 1)]; photoViewer(sku, body.action === 'main' ? P[sku].photo_id : nid); } else o.remove();
       }).catch(function (e) { toast(e.business ? e.message : 'Needs a connection. Try again.', 'bad'); });
     };
-    var draw = function () {
+    var draw = function (dir) {
       ids = photosOf(P[sku]); var total = ids.length + (spin ? 1 : 0); if (!total) { o.remove(); return; }
       i = Math.min(i, total - 1); var isSpin = spin && i === ids.length, cur = ids[i];
       o.innerHTML = '<div class="pvtop"><b>' + esc(p.name) + '</b><span>' + (isSpin ? '360° view' : 'Photo ' + (i + 1)) + ' of ' + total + (i === 0 && !isSpin ? ' · ⭐ main' : '') + '</span><button type="button" class="pvx" data-pv="close" title="Close">✕</button></div>' +
         (isSpin ? '<div class="pvimg" id="pvSpinHost"></div>' : '<div class="pvimg" data-photo="' + esc(cur) + '"></div>') +
         (total > 1 ? '<button type="button" class="pvnav l" data-pv="prev">‹</button><button type="button" class="pvnav r" data-pv="next">›</button>' : '') +
         (isSpin ? '' : '<div class="pvbar">' + (i > 0 ? '<button type="button" data-pv="main">⭐ Make main photo</button>' : '') + '<button type="button" class="del" data-pv="del"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete photo</button></div>');
+      if (dir && !matchMedia('(prefers-reduced-motion: reduce)').matches) o.querySelector('.pvimg').animate([{ transform: 'translateX(' + dir * 56 + 'px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });   // the new slide glides in from the side it was swiped to
       if (isSpin) spinView(p, spin, $('pvSpinHost'));
       else getPhoto(cur).then(function (d) { var el = o.querySelector('.pvimg'); if (el && d) { el.style.backgroundImage = 'url("' + d + '")'; el.dataset.state = 'ok'; } });
     };
@@ -1063,11 +1065,24 @@
       if (!b) { if (e.target === o) o.remove(); return; }
       var a = b.dataset.pv, cur = ids[i];
       if (a === 'close') o.remove();
-      else if (a === 'prev') { i = (i - 1 + ids.length + (spin ? 1 : 0)) % (ids.length + (spin ? 1 : 0)); draw(); }
-      else if (a === 'next') { i = (i + 1) % (ids.length + (spin ? 1 : 0)); draw(); }
+      else if (a === 'prev') { i = (i - 1 + ids.length + (spin ? 1 : 0)) % (ids.length + (spin ? 1 : 0)); draw(-1); }
+      else if (a === 'next') { i = (i + 1) % (ids.length + (spin ? 1 : 0)); draw(1); }
       else if (a === 'main') act({ sku: sku, id: cur, action: 'main' }, 'This is now the main photo');
       else if (a === 'del') { if (b.dataset.sure) act({ sku: sku, id: cur, action: 'remove' }, 'Photo deleted'); else { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; } }
     };
+    // swipe: the photo follows the finger; far enough = next / previous, otherwise it springs back.  Not on the 360° slide (there a drag spins the part).
+    var sx = null, sdx = 0;
+    o.addEventListener('pointerdown', function (e) { var im = e.target.closest('.pvimg'); if (!im || im.id === 'pvSpinHost') return; sx = e.clientX; sdx = 0; o.setPointerCapture(e.pointerId); });
+    o.addEventListener('pointermove', function (e) {
+      if (sx == null) return; sdx = e.clientX - sx; var im = o.querySelector('.pvimg'); if (!im) return;
+      im.style.transition = 'none'; im.style.transform = 'translateX(' + sdx + 'px)'; im.style.opacity = 1 - Math.min(.5, Math.abs(sdx) / 400);
+    });
+    var swipeEnd = function () {
+      if (sx == null) return; var d = sdx, im = o.querySelector('.pvimg'), n = ids.length + (spin ? 1 : 0); sx = null;
+      if (Math.abs(d) > 60 && n > 1) { i = (i + (d < 0 ? 1 : n - 1)) % n; draw(d < 0 ? 1 : -1); }
+      else if (im) { im.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s'; im.style.transform = ''; im.style.opacity = ''; }
+    };
+    o.addEventListener('pointerup', swipeEnd); o.addEventListener('pointercancel', swipeEnd);
     document.body.appendChild(o); draw();
     spinFind(p).then(function (r) { if (r.length && o.parentNode) { spin = r; draw(); } }).catch(function () {});
   }
@@ -6446,8 +6461,10 @@
     function spinBase(p) { return String(p.ns_sku || p.sku).replace(/[^A-Za-z0-9.-]/g, '').slice(0, 24); }
   function spinId(p, ring, i) { return 'SP_' + spinBase(p) + '_' + ring + '-' + ('0' + i).slice(-2); }
   /** Frames of a part that are saved: [[ids ring 0], [ids ring 1]] (rings that are missing or stale are left out). */
+  var photoListMem = null;   // {list, at}: the photo list from the background sync, so the viewer knows at once whether a part has a 360° view
   function spinFind(p) {
-    return api('photoList').then(function (r) {
+    var get = photoListMem && Date.now() - photoListMem.at < 300000 ? Promise.resolve({ list: photoListMem.list }) : api('photoList').then(function (r) { photoListMem = { list: r.list || [], at: Date.now() }; return r; });
+    return get.then(function (r) {
       var pre = 'SP_' + spinBase(p) + '_', rings = [[], []], upd = [0, 0];
       (r.list || []).forEach(function (x) {
         if (x[0].indexOf(pre) !== 0) return;
@@ -6521,7 +6538,7 @@
     if ($('spRe')) $('spRe').onclick = function () { closeModal(); spinCapture(p); };
     if ($('spDel')) $('spDel').onclick = function () {
       if (!confirm('Delete the whole 360° view of ' + p.name + '? This cannot be undone.')) return;
-      api('deleteSpin', { base: spinBase(p) }).then(function (r) { closeModal(); toast('360° view deleted (' + r.deleted + ' photos)', 'good'); })
+      api('deleteSpin', { base: spinBase(p) }).then(function (r) { photoListMem = null; closeModal(); toast('360° view deleted (' + r.deleted + ' photos)', 'good'); })
         .catch(function (e) { toast(e.business && !/Unknown request/.test(e.message || '') ? e.message : 'Update the backend (Code.gs) first, then try again.', 'bad'); });
     };
   }
@@ -6657,7 +6674,7 @@
         $('spRetry').onclick = go;
         var step = function (tries) {
           if (!cleared) { cleared = true; return api('deleteSpin', { base: spinBase(p) }).catch(function () {}).then(function () { return step(0); }); }   // drop old frames first, so a retake with fewer photos does not mix with the old ones
-          if (sent >= n) { toast('360° view saved', 'good'); closeModal(); return; }
+          if (sent >= n) { photoListMem = null; toast('360° view saved', 'good'); closeModal(); return; }
           // one photo per request (about 50 KB): big requests fail on slow phone connections
           return api('savePhotos', { items: [items[sent]] }).then(function (r) {
             if (r.skipped) throw Object.assign(new Error('A photo was too big'), { business: true });

@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.17 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.18 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2442,6 +2442,20 @@
   function vehField(required) {
     return '<label class="lbl" for="vehInput">Scooter / bike ID' + (required ? '' : ' (optional)') + '</label><div class="scanrow"><input id="vehInput" placeholder="Scan the vehicle QR or type it" autocomplete="off" autocapitalize="characters"><button type="button" class="cam" data-cam="vehInput" title="Scan vehicle QR"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> </button></div>';
   }
+  /** Lock / Unlock button for the box tapped on the part screen (supervisor, white boxes only). */
+  function lockBtn(p) {
+    var bl = sel.box && lk(sel.box, p.sku);
+    return !isSup() || !bl || kindOf(bl.loc) !== 'TOTE' ? '' : isLocked(bl) ? '<button type="button" id="doUnlock">🔓 Unlock box (tape opened)</button>' : num(bl.qty) > 0 ? '<button type="button" id="doLock">🔒 Lock box (tiger tape)</button>' : '';
+  }
+  function bindLock(p) {
+    if ($('doUnlock')) $('doUnlock').onclick = function () {
+      var box = sel.box, sku = p.sku;
+      if (!confirm('Unlock ' + box + '? Only do this when the tiger tape is opened. The box will be counted again.')) return;
+      api('unlockBox', { id: uid(), loc: box, sku: sku, device: cfg.device }).then(function () { toast(box + ' unlocked. Take the parts you need.', 'good'); return refresh(); })
+        .then(function () { if (sel && sel.sku === sku) renderPart(); }).catch(function (e) { toast(e.business ? e.message : 'Unlocking needs a connection. Try again.', 'bad'); });
+    };
+    if ($('doLock')) $('doLock').onclick = function () { askLock(p.sku, sel.box); };
+  }
   function renderPart() {
     var p = P[sel.sku]; if (!p) return;
     var st = stockOf(p.sku), mode = sel.mode, h = '';
@@ -2467,7 +2481,7 @@
         (st.locs.length ? '<div class="wayrow"><button type="button" class="photobtn wayBtn" id="doWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button><button type="button" class="photobtn" id="doPlace"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Box place</button>' + (sel.box && !isCarton_(sel.box) ? '<button type="button" class="photobtn" id="doKind">⇄ ' + (kindOf(sel.box) === 'TOTE' ? 'Make it a blue bin' : 'Make it a white box') + '</button>' : '') + '</div>' : '') +
         '<div class="bigacts"><button type="button" class="big go" id="doOut">− Take out</button><button type="button" class="big ok" id="doAdd">+ Add stock</button></div>' +
         '<button type="button" class="big auhbtn" id="doAuh"><svg class="ic" aria-hidden="true"><use href="#i-auh"/></svg> Add to Abu Dhabi warehouse' + (function () { var a = (BY[p.sku] || []).filter(function (l) { return isCarton_(l.loc) && siteOf(l.loc).site === 'AUH'; }).reduce(function (x, l) { return x + num(l.qty); }, 0); return a ? ' <small>(' + a + ' there now)</small>' : ''; })() + '</button>' +
-        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + (function () { var bl = lk(sel.box, p.sku); return !isSup() || !bl || kindOf(bl.loc) !== 'TOTE' ? '' : isLocked(bl) ? '<button type="button" id="doUnlock">🔓 Unlock box (tape opened)</button>' : num(bl.qty) > 0 ? '<button type="button" id="doLock">🔒 Lock box (tiger tape)</button>' : ''; })() + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
+        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + '<span id="lockSlot" style="display:contents">' + lockBtn(p) + '</span>' + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
     } else {
       var title = { OUT: 'Take out', ADD: 'Add stock', RETURN: 'Return unused parts', SCRAP: 'Write off damaged parts', MOVE: 'Move to another box' }[mode];
       h += '<h4 class="formtitle">' + title + '</h4>';
@@ -2484,7 +2498,7 @@
     h += '</div>';
     modal(h);
     qsa('#modalBody [data-box]').forEach(function (b) {
-      b.onclick = function () { sel.box = b.dataset.box; qsa('#modalBody [data-box]').forEach(function (x) { x.classList.toggle('on', x === b); }); if ($('boxInput') && mode === 'ADD') $('boxInput').value = sel.box; };
+      b.onclick = function () { sel.box = b.dataset.box; if ($('lockSlot')) { $('lockSlot').innerHTML = lockBtn(p); bindLock(p); } qsa('#modalBody [data-box]').forEach(function (x) { x.classList.toggle('on', x === b); }); if ($('boxInput') && mode === 'ADD') $('boxInput').value = sel.box; };
     });
     qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
     if ($('photoCam')) $('photoCam').onclick = function () { $('photoCamPick').click(); };    // opens the camera straight away
@@ -2556,13 +2570,7 @@
       };
       $('doAuh').onclick = function () { askAddAuh(p.sku); };
       $('doAdd').onclick = function () { sel.mode = 'ADD'; sel.pick = null; sel.mixOk = null; sel.kind = sel.box ? kindOf(sel.box) : 'BIN'; sel.spot = sel.box && sel.kind === 'BIN' ? spotOf(sel.box) : ''; renderPart(); };
-      if ($('doUnlock')) $('doUnlock').onclick = function () {
-        var box = sel.box, sku = p.sku;
-        if (!confirm('Unlock ' + box + '? Only do this when the tiger tape is opened. The box will be counted again.')) return;
-        api('unlockBox', { id: uid(), loc: box, sku: sku, device: cfg.device }).then(function () { toast(box + ' unlocked. Take the parts you need.', 'good'); return refresh(); })
-          .then(function () { if (sel && sel.sku === sku) renderPart(); }).catch(function (e) { toast(e.business ? e.message : 'Unlocking needs a connection. Try again.', 'bad'); });
-      };
-      if ($('doLock')) $('doLock').onclick = function () { askLock(p.sku, sel.box); };
+      bindLock(p);
       if ($('doRemove')) $('doRemove').onclick = function () { var sku = p.sku, box = sel.box; askRemove(sku, box); };
       if ($('doEditPart')) $('doEditPart').onclick = function () { askEditPart(p.sku); };
       if ($('doDelPart')) $('doDelPart').onclick = function () { askDeletePart(p.sku); };

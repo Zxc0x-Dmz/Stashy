@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.19 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.20 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2474,7 +2474,7 @@
       '<div class="pd-facts"><div><small>Price' + (priceRaw(p) && priceRaw(p).cur !== 'EUR' ? ' (' + esc(priceText(p)) + ')' : '') + '</small><b>' + (price(p) == null ? '—' : '€ ' + price(p).toFixed(2)) + '</b>' + (price(p) == null ? '' : '<small>AED ' + (price(p) * AED_PER_EUR).toFixed(2) + ' · $ ' + (price(p) * USD_PER_EUR).toFixed(2) + '</small>') + '</div>' +
       '<div><small>Weight</small><b>' + (num(p.weight_g) > 0 ? esc(p.weight_g) + ' g' : '—') + '</b></div>' +
       '<div><small>HS code</small><b class="mono">' + (p.hs_code ? esc(p.hs_code) : '—') + '</b></div>' +
-      '<div class="pd-mat"><small>Material</small><b>' + (matName(p) ? esc(MATERIALS[p.material]) : '—') + '</b>' + (isSup() ? '<span class="matchips">' + Object.keys(MATERIALS).map(function (k) { return '<button type="button" class="chip' + (p.material === k ? ' on' : '') + '" data-mat="' + k + '">' + MATERIALS[k] + '</button>'; }).join('') + '</span>' : '') + '</div></div>' +
+      '<div class="pd-mat"><small>Material</small><b>' + (matName(p) ? esc(MATERIALS[p.material]) : '—') + '</b>' + (isSup() && matName(p) ? ' <button type="button" class="pvbtn" id="matChange">' + (sel.matOpen ? 'Hide options' : 'Change') + '</button>' : '') + (isSup() && (sel.matOpen || !matName(p)) ? '<span class="matchips">' + Object.keys(MATERIALS).map(function (k) { return '<button type="button" class="chip' + (p.material === k ? ' on' : '') + '" data-mat="' + k + '">' + MATERIALS[k] + '</button>'; }).join('') + '</span>' : '') + '</div></div>' +
       (p.notes && !/^Catalogue code /.test(p.notes) ? '<p class="hint">' + esc(p.notes.replace(/ · Catalogue code \S+$/, '')) + '</p>' : '');
     if (!mode) {
       h += (st.locs.length ? '<label class="lbl">Where it is</label>' + boxChips(st) : '') +
@@ -2502,8 +2502,9 @@
     });
     qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
     if ($('photoCam')) $('photoCam').onclick = function () { $('photoCamPick').click(); };    // opens the camera straight away
+    if ($('matChange')) $('matChange').onclick = function () { sel.matOpen = !sel.matOpen; renderPart(); };
     qsa('[data-mat]').forEach(function (b) { b.onclick = function () {   // tap again to clear
-      setMaterial(p, p.material === b.dataset.mat ? '' : b.dataset.mat).then(function () { renderPart(); renderAll(); }, function () { });
+      setMaterial(p, p.material === b.dataset.mat ? '' : b.dataset.mat).then(function () { sel.matOpen = false; renderPart(); renderAll(); }, function () { });
     }; });
     $('ordSave').onclick = function () {
       var v = Math.max(0, Math.round(num($('ordLevel').value)));

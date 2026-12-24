@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.13 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.14 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2687,135 +2687,28 @@
     closeModal(); sel = null; renderAll();
   }
 
-  /* ---------------- RESTOCK ---------------- */
-  var rsMode = 'open', rs = null;
-  qsa('#restockSeg button').forEach(function (b) {
-    b.onclick = function () {
-      rsMode = b.dataset.rs; qsa('#restockSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      $('restockHint').textContent = rsMode === 'open' ? 'Scan the white box. Its stock moves into the blue bin.' : 'Count the parts, put them in the white box, close it, then scan its label and enter the count.';
-      rs = null; renderRestock();
-    };
-  });
+  /* ---------------- RESTOCK ----------------
+   * Put-away queue: cartons that came in by a shipment or sit in Abu Dhabi. Pick one, move its parts into a Dubai blue bin or white box. */
   function scanRestock(code) {
-    var r = resolve(code), loc = r && r.loc;
-    var go = function (l) { rs = { loc: l.loc, sku: l.sku }; $('rsQty').value = Math.max(1, num(l.qty)); renderRestock(); };
-    if (r && r.sku) loc = (BY[r.sku] || []).filter(function (l) { return l.type === 'TOTE' && (rsMode === 'seal' || num(l.qty) > 0); })[0];
-    if (!loc || loc.type !== 'TOTE') { beep(false); toast(r ? 'No white box found for that. Scan the white box label.' : 'Not found: ' + code, 'bad'); return; }
-    if (r && r.sku) { beep(true); return go(loc); }
-    if (!inBox(loc.loc).length) { beep(false); toast(loc.loc + ' is empty. Use Add stock on a part first.', 'bad'); return; }
-    beep(true); chooseInBox(loc.loc, go);
+    var l = normLoc_(code);
+    if (!isCarton_(l)) { beep(false); return toast('Scan a carton sticker (CT-0001) or type to search', 'bad'); }
+    beep(true); askMoveParts(l, renderRestock);
   }
-  /** Restock list: what you type filters the white boxes (box code, part, SKU, rack).  Empty: refill suggestions. */
-  function rsPlaceTxt(loc) { var pl = placeOf(loc); return pl ? 'Rack ' + rackNoOf(pl.rack) + ' · shelf ' + pl.shelf + ' · box ' + pl.slot : 'no place set'; }
-  function rsPick(loc, sku, dest) {
-    rs = { loc: loc, sku: sku }; var l = lk(loc, sku);
-    $('rsQty').value = Math.max(1, num(l && l.qty)); $('restockInput').value = ''; renderRestock();
-    if (dest && $('rsDest')) $('rsDest').value = dest;
-    if (dest) { var b = lk(dest, sku); if (b && num(b.min) > 0) $('rsQty').value = Math.max(1, Math.min(num(l.qty), num(b.min) * 2 - num(b.qty))); }
-    $('restockCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-  function renderRsList() {
-    var box = $('rsList'); if (!box) return;
-    if (rs) { box.innerHTML = ''; return; }
-    var q = $('restockInput').value.trim().toLowerCase(), words = q ? q.split(/\s+/) : [], rows = [];
-    var totes = [];
-    Object.keys(BOXES).forEach(function (k) { (BOXES[k] || []).forEach(function (l) { if (l.type === 'TOTE' && P[l.sku] && (rsMode === 'seal' || num(l.qty) > 0)) totes.push(l); }); });
-    if (words.length) {
-      rows = totes.filter(function (l) {
-        var p = P[l.sku], hay = (l.loc + ' ' + p.name + ' ' + codeOf(p) + ' ' + p.sku + ' ' + (MODEL_TAG[p.model] || '') + ' ' + rsPlaceTxt(l.loc) + ' ' + (l.place || '')).toLowerCase();
-        return words.every(function (w) { return hay.indexOf(w) >= 0; });
-      }).slice(0, 30).map(function (l) { return { l: l }; });
-      box.innerHTML = '<div class="rsh">' + (rows.length ? rows.length + ' white box' + (rows.length === 1 ? '' : 'es') + ' match' : 'No white box matches. Try a box code (C1-T006), a part name or a rack (R03).') + '</div>' + rsRows(rows);
-    } else if (rsMode === 'open') {
-      // refill suggestions: blue bins at or below their minimum that a white box can refill
-      var bins = [];
-      Object.keys(BOXES).forEach(function (k) { (BOXES[k] || []).forEach(function (b) { if (b.type === 'BIN' && P[b.sku] && num(b.min) > 0 && num(b.qty) <= num(b.min)) bins.push(b); }); });
-      bins.forEach(function (b) {
-        var src = totes.filter(function (t) { return t.sku === b.sku; }).sort(function (a, c) { return num(a.qty) - num(c.qty); })[0];   // emptiest box first
-        if (src) rows.push({ l: src, bin: b });
-      });
-      rows.sort(function (a, c) { return num(a.bin.qty) / num(a.bin.min) - num(c.bin.qty) / num(c.bin.min); });
-      box.innerHTML = '<div class="rsh">' + (rows.length ? '🔔 <b>' + rows.length + ' blue bin' + (rows.length === 1 ? '' : 's') + ' to refill</b> · tap one, or type a box code, part or rack above' : '✅ No blue bin needs a refill right now. Type a box code, part or rack above to find a white box.') + '</div>' + rsRows(rows.slice(0, 30));
-    } else box.innerHTML = '<div class="rsh">Type a box code, part or rack above, or scan the white box.</div>';
-    if (!words.length) { box.insertAdjacentHTML('afterbegin', rsRacksHtml()); bindRsRacks(); }
-    qsa('#rsList [data-rsl]').forEach(function (b) { b.onclick = function () { rsPick(b.dataset.rsl, b.dataset.sku, b.dataset.bin || ''); }; });
-    setTimeout(fillPhotos, 0);
-  }
-  /** Restock: pick a rack, see it from the front, tap a white box to restock from it (or a blue bin to refill it). */
-  var rsRack = null;
-  function rsRacksHtml() {
-    var m = mapData(); if (!m.racks.length) return '';
-    var racks = m.racks.slice().sort(rackCmp);
-    var last = localStorage.getItem('inv.lastRack');
-    if (!rsRack || !rackOn(m, rsRack)) rsRack = (last && rackOn(m, last)) ? last : racks[0].id;
-    var r = rackOn(m, rsRack);
-    return '<div class="rsracks card"><label class="lbl">Racks · tap a white box to restock from it, or a blue bin to refill it</label><div class="rsrow">' +
-      racks.map(function (x) { return '<button type="button" class="rs' + (x.id === rsRack ? ' on' : '') + '" data-rsr="' + esc(x.id) + '" style="border-color:' + mkCol(rackModelOf(x)) + '">' + esc(rackNo(x)) + '</button>'; }).join('') + '</div>' +
-      '<h4 style="margin:8px 0 2px">Rack ' + esc(rackNo(r)) + ' from the front' + (MAP_TAG[rackModelOf(r)] ? ' · ' + esc(MAP_TAG[rackModelOf(r)]) : '') + '</h4>' +
-      '<div class="rkpic" id="rsPic" style="border:0;padding:0">' + rackSvg(r, null, '', rackOcc(r.id)) + '</div></div>';
-  }
-  function bindRsRacks() {
-    var m = mapData();
-    qsa('#rsList [data-rsr]').forEach(function (b) { b.onclick = function () { rsRack = b.dataset.rsr; renderRsList(); }; });
-    var on = document.querySelector('#rsList .rs.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-    var svg = document.querySelector('#rsPic svg'), r = rackOn(m, rsRack); if (!svg || !r) return;
-    svg.addEventListener('click', function (e) {
-      var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; var q2 = pt.matrixTransform(svg.getScreenCTM().inverse());
-      var hit = rackHit(r, q2.x, q2.y); if (!hit) return;
-      pickShared(rackOcc(r.id), hit.shelf + '/' + hit.slot, function (loc) { if (loc) rsTapBox(loc); });
-    });
-    function rsTapBox(loc) {
-      var rows = inBox(loc); if (!rows.length) return toast(loc + ' is empty', 'bad');
-      var l = rows[0];
-      if (l.type === 'TOTE') return rsPick(loc, l.sku);
-      var src = (BY[l.sku] || []).filter(function (t) { return t.type === 'TOTE' && (rsMode === 'seal' || num(t.qty) > 0); }).sort(function (a, c) { return num(a.qty) - num(c.qty); })[0];
-      if (!src) return toast('No white box has ' + P[l.sku].name + ' to refill ' + loc, 'bad');
-      rsPick(src.loc, l.sku, loc);
-    }
-  }
-  function rsRows(rows) {
-    return '<div class="ordlist">' + rows.map(function (r) {
-      var l = r.l, p = P[l.sku];
-      return '<button type="button" class="ordrow rsrow" data-rsl="' + esc(l.loc) + '" data-sku="' + esc(l.sku) + '"' + (r.bin ? ' data-bin="' + esc(r.bin.loc) + '"' : '') + '>' +
-        '<span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span>' +
-        '<span class="ot"><b>' + esc(p.name) + '</b><small class="mono">' + esc(codeOf(p)) + ' · ' + esc(MODEL_TAG[p.model] || p.model) + '</small>' +
-        '<small>⬜ <b class="mono">' + esc(l.loc) + '</b> · ' + num(l.qty) + ' pcs · ' + esc(rsPlaceTxt(l.loc)) + '</small>' +
-        (r.bin ? '<small class="rsbin">🟦 refill <b class="mono">' + esc(r.bin.loc) + '</b>: ' + num(r.bin.qty) + ' left (min ' + num(r.bin.min) + ')</small>' : '') + '</span>' +
-        '<span class="oq">' + (r.bin ? '⇪' : '›') + '</span></button>';
-    }).join('') + '</div>';
-  }
-  $('restockInput').addEventListener('input', function () { if (rs) { rs = null; renderRestock(); } else renderRsList(); });
   function renderRestock() {
-    var loc = rs && lk(rs.loc, rs.sku), part = loc && P[loc.sku];
-    $('restockCard').classList.toggle('hidden', !part); $('restockForm').classList.toggle('hidden', !part);
-    renderRsList();
-    if (!part) return;
-    $('restockCard').innerHTML = partCard(part, loc);
-    var bins = (BY[part.sku] || []).filter(function (l) { return l.type === 'BIN'; });
-    $('rsDestRow').style.display = rsMode === 'open' ? '' : 'none';
-    $('rsDest').innerHTML = bins.map(function (b) { return '<option value="' + esc(b.loc) + '">' + esc(b.loc) + ' (now ' + num(b.qty) + ')</option>'; }).join('') || '<option value="">No picking bin for this part</option>';
-    $('rsQtyLbl').textContent = rsMode === 'open' ? 'Quantity to move into the bin' : 'Counted quantity sealed in the tote';
-    $('rsGo').textContent = rsMode === 'open' ? 'Break seal and move to bin' : 'Seal tote';
-    if (!$('rsBack')) { var bk = document.createElement('button'); bk.type = 'button'; bk.id = 'rsBack'; bk.className = 'big'; bk.textContent = '← Back to the list'; $('restockForm').appendChild(bk); bk.onclick = function () { rs = null; renderRestock(); }; }
+    var q = $('restockInput').value.trim().toLowerCase(), words = q ? q.split(/\s+/) : [];
+    var list = cartonsNow().filter(function (c) {
+      if (c.pcs <= 0) return false;
+      var h = (c.loc + ' ' + siteText(c.st) + ' ' + c.doc + ' ' + c.rows.map(function (r) { var p = P[r.sku]; return p ? p.name + ' ' + codeOf(p) + ' ' + p.sku : ''; }).join(' ')).toLowerCase();
+      return words.every(function (w) { return h.indexOf(w) >= 0; });
+    }).sort(function (a, b) { return a.loc.localeCompare(b.loc); });
+    $('rsList').innerHTML = list.length ? list.map(function (c) {
+      return '<div class="ctcard' + (c.st.site === 'AUH' ? ' auh' : '') + '"><div class="cth"><b class="mono">' + esc(c.loc) + '</b><span class="ctsite">' + esc(siteText(c.st)) + '</span><span class="ctdoc">' + esc(/OPENING-/.test(c.doc) ? '📋 Old stock' : c.doc) + ' · ' + c.pcs + ' pcs</span></div>' +
+        '<div class="ctlines">' + c.rows.filter(function (r) { return P[r.sku] && num(r.qty) > 0; }).map(function (r) { var p = P[r.sku]; return '<div>' + esc(p.name) + ' <small class="mono" style="color:var(--mute)">' + esc(codeOf(p)) + '</small> · <b>' + num(r.qty) + ' pcs</b></div>'; }).join('') + '</div>' +
+        '<div class="ctbtns"><button type="button" class="pvbtn" data-rsc="' + esc(c.loc) + '">⇄ Put into a box</button></div></div>';
+    }).join('') : '<p class="hint empty">' + (words.length ? 'No carton matches.' : '✅ Nothing waiting. New deliveries appear here after you receive them in Shipments.') + '</p>';
+    qsa('#rsList [data-rsc]').forEach(function (b) { b.onclick = function () { askMoveParts(b.dataset.rsc, renderRestock); }; });
   }
-  $('rsGo').onclick = function () {
-    var loc = rs && lk(rs.loc, rs.sku); if (!loc) return;
-    var part = P[loc.sku], qty = Math.round(num($('rsQty').value));
-    if (qty < 1) return toast('Quantity must be 1 or more', 'bad');
-    if (!signedIn()) return showSignIn();
-    var p;
-    if (rsMode === 'open') {
-      var dest = $('rsDest').value; if (!dest) return toast('Add a picking bin for this part first (Setup).', 'bad');
-      p = { id: uid(), type: 'RESTOCK', loc: loc.loc, to_loc: dest, sku: loc.sku, qty: qty, device: cfg.device };
-      enqueue('move', p, '⇪ ' + qty + ' ' + part.name + ' tote → bin');
-      toast('Moved ' + qty + ' into ' + dest + '. Write OPENED on the tote.', 'good');
-    } else {
-      p = { id: uid(), type: 'SEAL', loc: loc.loc, sku: loc.sku, qty: qty, device: cfg.device };
-      enqueue('move', p, '▣ Sealed ' + qty + ' ' + part.name);
-      toast('Tote ' + loc.loc + ' sealed with ' + qty + '. Print a seal label in Labels.', 'good');
-    }
-    rs = null; renderRestock();
-  };
+  $('restockInput').addEventListener('input', renderRestock);
 
   /* ---------------- STOCK ---------------- */
   var stockModel = '', stockLoc = '', stockMat = '';

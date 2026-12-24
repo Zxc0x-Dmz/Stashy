@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.46 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.47 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -394,17 +394,20 @@
     dl.innerHTML = snap.parts.map(function (p) { return '<option value="' + esc(p.sku) + '">' + esc(p.name) + '</option>'; }).join('');
   }
 
-  function refresh() {
+  function refresh(tries) {
+    tries = typeof tries === 'number' ? tries : 0;
     if (!signedIn()) return Promise.resolve();
     return api('snapshot').then(function (r) {
       snap = r; online = true; lastErr = '';
+      save('inv.snapCache', { u: cfg.user, s: r });   // next time the app opens at once with this, then updates in the background
       var me = (snap.staff || []).filter(function (x) { return x.name === cfg.user; })[0];
       if (me && me.role !== cfg.role) { cfg.role = me.role; save('inv.cfg', cfg); }
       try { applyPending(); applyFx(); index(); applyNoSticker(); renderAll(); }
       catch (er) { lastErr = 'App error (not the connection): ' + (er && er.message || er); if (window.console) console.error(er); toast(lastErr, 'bad'); }
       setStatus();
-      syncPhotos();
+      setTimeout(syncPhotos, 4000);   // photos after the screen is ready, so they do not compete with the first load
     }).catch(function (e) {
+      if (snap.version < 0 && e.code !== 'AUTH' && !e.business && tries < 2) return new Promise(function (ok) { setTimeout(ok, 1500 * (tries + 1)); }).then(function () { return refresh(tries + 1); });   // slow phone connection: try again before giving up
       online = false; lastErr = (e && e.message) || String(e); lastErrAt = new Date(); setStatus();
       if (e.code === 'AUTH') authLost(e.message);
       else if (snap.version < 0) { toast('Cannot reach the stock sheet: ' + e.message, 'bad'); if (!bootFail) { bootFail = true; renderAll(); } }
@@ -6905,5 +6908,12 @@
   }
   // the preview page opens straight inside, as the demo supervisor (Sign out shows the sign-in screen)
   if (window.PREVIEW_ONLY && !signedIn() && !load('inv.previewOut', false)) { cfg.user = 'Supervisor'; cfg.pin = '9999'; cfg.role = 'supervisor'; save('inv.cfg', cfg); }
-  if (signedIn()) refresh().then(flush); else { showSignIn(); flush(); }
+  if (signedIn()) {
+    var cached = load('inv.snapCache', null);   // show the last known stock straight away; the fresh copy replaces it a moment later
+    if (cached && cached.u === cfg.user && cached.s && cached.s.version >= 0) {
+      snap = cached.s;
+      try { applyPending(); applyFx(); index(); applyNoSticker(); renderAll(); } catch (er) { snap = { parts: [], locations: [], staff: [], counts: [], version: -1 }; }
+    }
+    refresh().then(flush);
+  } else { showSignIn(); flush(); }
 })();

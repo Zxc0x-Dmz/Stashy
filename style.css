@@ -1627,8 +1627,8 @@ html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
 @media (max-width: 600px) { .supsum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
 
 /* part page: how full each box is */
-.boxchip { position: relative; overflow: hidden; }
-.boxchip::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--q, 0%); background: var(--accent); opacity: .55; transition: width .4s ease; }
+.boxchip { position: relative; overflow: hidden; padding-right: 36px; }   /* room for the selected check badge (::after) */
+.boxchip::before {   /* quantity bar; ::after is the check badge on a selected tile */ content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--q, 0%); background: var(--accent); opacity: .55; transition: width .4s ease; }
 
 /* pull to refresh */
 #ptr { position: fixed; top: 0; left: 50%; z-index: 9000; width: 40px; height: 40px; border-radius: 50%; background: var(--card); box-shadow: var(--sh2); display: flex; align-items: center; justify-content: center; color: var(--mute); transform: translate(-50%, -50px); }

@@ -1743,3 +1743,8 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
 .modal, .sheet { overscroll-behavior: contain; }
 .sheet { -webkit-overflow-scrolling: touch; max-height: 92vh; max-height: 92dvh; }
 html:has(#modal:not(.hidden)), html:has(#modal:not(.hidden)) body { overscroll-behavior: none; }
+
+/* Back button (iPhone has no back button) */
+.topback { flex: none; background: rgba(255,255,255,.16); color: #fff; border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-weight: 600; min-height: 36px; }
+.modalback { position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; background: #fff; color: #111827; border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,.35); min-height: 40px; }
+.topback[hidden], .modalback[hidden] { display: none; }

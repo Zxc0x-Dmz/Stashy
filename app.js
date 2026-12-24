@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.43 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.44 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6863,6 +6863,16 @@
     if (current !== 'take') { showTab('take', true); return true; }
     return false;
   }
+  /* Back button for iPhone (no hardware / system back): in the header on tabs, a pill above the window when one is open. Same action as the Android back. */
+  function updateBack() {
+    var win = !$('modal').classList.contains('hidden') || !$('camModal').classList.contains('hidden');
+    $('modalBack').hidden = !win; $('topBack').hidden = win || current === 'take' || !signedIn();
+  }
+  $('topBack').onclick = $('modalBack').onclick = function () { handleBack(); updateBack(); };
+  new MutationObserver(updateBack).observe($('modal'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(updateBack).observe($('camModal'), { attributes: true, attributeFilter: ['class'] });
+  setInterval(updateBack, 700);   // tab changes and sign-in/out
+  updateBack();
   if (!EMBED && window.history && history.pushState) {
     try {
       history.replaceState({ inv: 'base' }, '');

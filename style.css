@@ -1735,3 +1735,6 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
   .tabs button:active span { transform: scale(.9); }
   @media (max-width: 700px) { .tabs button::after { bottom: auto; top: 0; } }
 }
+
+.spinrow { display: flex; gap: 6px; margin-top: 6px; }
+.spinrow .photobtn { flex: 1; margin: 0; }

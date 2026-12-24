@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.37 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.38 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -933,6 +933,7 @@
   }
   function closeModal() {
     if (stkStop) { stkStop(); stkStop = null; }   // the sticker-check camera
+    if (window.__spinStop) { window.__spinStop(); window.__spinStop = null; }   // the 360° capture camera
     var wasPic = !!$('picRes');
     $('modal').classList.add('hidden'); $('modalBody').innerHTML = '';
     if (wasPic && picState && !picState.hidden) { picState.hidden = true; picPill(); }   // photo search closed by tapping outside / Back: keep it going as the bar
@@ -2495,6 +2496,7 @@
       (photosOf(p).length > 1 ? '<div class="phstrip">' + photosOf(p).map(function (id, i) { return '<button type="button" class="phth' + (i === 0 ? ' main' : '') + '" data-phid="' + esc(id) + '" data-photo="' + esc(id) + '" title="' + (i === 0 ? 'Main photo' : 'Photo ' + (i + 1)) + '"></button>'; }).join('') + '</div>' : '') +
       '<div class="phcount">' + photosOf(p).length + ' / ' + MAX_PHOTOS + ' photos' + (photosOf(p).length ? ' · tap a photo to see it big' : '') + '</div>' +
       (photosOf(p).length < MAX_PHOTOS ? '<div class="photobtns"><button type="button" class="photobtn" id="photoCam"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> ' + (p.photo_id ? 'Add photo' : 'Take photo') + '</button><button type="button" class="photobtn" id="photoGal"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg> From gallery</button></div>' : '<div class="phcount">Full: delete a photo to add another.</div>') +
+      '<div class="spinrow"><button type="button" class="photobtn" id="doSpin">🔄 360° view</button></div>' +
       '<input type="file" id="photoCamPick" accept="image/*" capture="environment" hidden><input type="file" id="photoPick" accept="image/*" multiple hidden></div>' +
       '<div class="pd-info"><span class="mtag m-' + esc(p.model) + '"><i class="dot sw-' + esc(p.model) + '"></i>' + esc(MODEL_TAG[p.model] || p.model) + ' · ' + esc((MODELS[p.model] || {}).name || '') + '</span>' +
       '<h3>' + esc(p.name) + '</h3><div class="pd-sku">SKU <b class="mono">' + esc(codeOf(p)) + '</b></div>' +
@@ -2532,6 +2534,7 @@
       b.onclick = function () { sel.box = b.dataset.box; if ($('qtyMax')) $('qtyMax').innerHTML = qtyMaxText(p); if ($('lockSlot')) { $('lockSlot').innerHTML = lockBtn(p); bindLock(p); } qsa('#modalBody [data-box]').forEach(function (x) { x.classList.toggle('on', x === b); }); if ($('boxInput') && mode === 'ADD') $('boxInput').value = sel.box; };
     });
     qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
+    if ($('doSpin')) $('doSpin').onclick = function () { openSpin(p.sku); };
     if ($('photoCam')) $('photoCam').onclick = function () { $('photoCamPick').click(); };    // opens the camera straight away
     if ($('matChange')) $('matChange').onclick = function () { sel.matOpen = !sel.matOpen; renderPart(); };
     qsa('[data-mat]').forEach(function (b) { b.onclick = function () {   // tap again to clear
@@ -6430,6 +6433,133 @@
       if (c === '"' || c === "'") { str = true; q = c; } else if (c === '{') depth++; else if (c === '}') { if (--depth === 0) return JSON.parse(text.slice(i, j + 1)); }
     }
     return null;
+  }
+  /* ---------------- 360° VIEW ----------------
+   * A supervisor takes a ring of photos while turning the part (24 frames, 15° apart), optionally a second ring from above.
+   * The frames are normal small photos with ids SP_<code>_<ring>-<nn>, so the backend needs no change.
+   * Viewer: drag sideways to spin, drag up/down to switch to the ring from above, wheel / pinch / + - to zoom (drag pans when zoomed). */
+  var SPIN_FRAMES = 24;
+  function spinBase(p) { return String(p.ns_sku || p.sku).replace(/[^A-Za-z0-9.-]/g, '').slice(0, 24); }
+  function spinId(p, ring, i) { return 'SP_' + spinBase(p) + '_' + ring + '-' + ('0' + i).slice(-2); }
+  /** Frames of a part that are saved: [[ids ring 0], [ids ring 1]] (rings that are missing or stale are left out). */
+  function spinFind(p) {
+    return api('photoList').then(function (r) {
+      var pre = 'SP_' + spinBase(p) + '_', rings = [[], []], upd = [0, 0];
+      (r.list || []).forEach(function (x) {
+        if (x[0].indexOf(pre) !== 0) return;
+        var m = /^(\d)-(\d\d)$/.exec(x[0].slice(pre.length)); if (!m || +m[1] > 1) return;
+        rings[+m[1]][+m[2]] = { id: x[0], row: x[2], upd: String(x[1]) }; upd[+m[1]] = Math.max(upd[+m[1]], Date.parse(x[1]) || 0);
+      });
+      rings = rings.map(function (a) { return a.filter(Boolean); });
+      if (rings[1].length && upd[1] < upd[0] - 6 * 3600 * 1000) rings[1] = [];   // an old "from above" ring left over from before a retake
+      return rings[0].length >= 4 ? rings.filter(function (a) { return a.length >= 4; }) : [];
+    });
+  }
+  function openSpin(sku) {
+    var p = P[sku]; if (!p) return;
+    toast('Loading 360° view…');
+    spinFind(p).then(function (rings) {
+      if (!rings.length) { if (!isSup()) return toast('This part has no 360° view yet.', 'bad'); return spinCapture(p); }
+      spinView(p, rings);
+    }).catch(function () { toast('The 360° view needs a connection.', 'bad'); });
+  }
+  function spinView(p, rings) {
+    var all = []; rings.forEach(function (r) { r.forEach(function (f) { all.push(f); }); });
+    var imgs = {}, loaded = 0, ring = 0, idx = 0, zoom = 1, px = 0, py = 0;
+    modal('<h3 class="formtitle">🔄 360° · ' + esc(p.name) + '</h3>' +
+      '<div id="spinBox" style="position:relative;touch-action:none;user-select:none;overflow:hidden;border-radius:14px;background:var(--soft);aspect-ratio:1/1;cursor:grab"><img id="spinImg" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain;transform-origin:50% 50%;pointer-events:none"><div id="spinMsg" class="hint" style="position:absolute;left:0;right:0;bottom:6px;text-align:center"></div></div>' +
+      '<p class="hint" style="text-align:center;margin:6px 0">Drag to spin' + (rings.length > 1 ? ', up and down to look from above' : '') + '. Scroll or pinch to zoom.</p>' +
+      '<div class="btns"><button type="button" class="big" data-x="stay" id="spZm">− Zoom</button><button type="button" class="big" data-x="stay" id="spZp">+ Zoom</button></div>' +
+      '<div class="btns">' + (isSup() ? '<button type="button" class="big" data-x="stay" id="spRe">📷 Retake</button>' : '') + '<button type="button" class="big" data-x="close">Close</button></div>');
+    var box = $('spinBox'), img = $('spinImg');
+    function show() {
+      var f = rings[ring][idx], d = f && imgs[f.id]; if (d) img.src = d;
+      img.style.transform = 'translate(' + px + 'px,' + py + 'px) scale(' + zoom + ')';
+    }
+    function setZoom(z) { zoom = Math.max(1, Math.min(5, z)); if (zoom === 1) { px = py = 0; } show(); }
+    // load all frames in batches (one request per up to 40 frames)
+    var rows = all.slice().sort(function (a, b) { return a.row - b.row; }), jobs = [];
+    while (rows.length) { var first = rows[0].row, b = []; while (rows.length && b.length < 40 && rows[0].row - first <= 150) b.push(rows.shift()); jobs.push(b); }
+    jobs.reduce(function (pr, b) {
+      return pr.then(function () { return api('photos', { rows: b.map(function (x) { return x.row; }) }); }).then(function (r) {
+        (r.items || []).forEach(function (it) { imgs[it.id] = it.data; loaded++; });
+        var m = $('spinMsg'); if (m) m.textContent = loaded < all.length ? 'Loading ' + loaded + ' / ' + all.length : ''; show();
+      });
+    }, Promise.resolve()).catch(function () { var m = $('spinMsg'); if (m) m.textContent = 'Could not load all frames. Close and try again.'; });
+    // pointers: one = rotate (or pan when zoomed), two = pinch zoom
+    var ptr = {}, last = null, acc = 0, accY = 0, pinch = 0;
+    box.addEventListener('pointerdown', function (e) { box.setPointerCapture(e.pointerId); ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY }; box.style.cursor = 'grabbing'; });
+    box.addEventListener('pointermove', function (e) {
+      if (!ptr[e.pointerId]) return; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(ptr);
+      if (ids.length === 2) {
+        var a = ptr[ids[0]], b2 = ptr[ids[1]], d = Math.hypot(a.x - b2.x, a.y - b2.y);
+        if (pinch) setZoom(zoom * d / pinch); pinch = d; return;
+      }
+      pinch = 0;
+      var dx = e.clientX - last.x, dy = e.clientY - last.y; last = { x: e.clientX, y: e.clientY };
+      if (zoom > 1) { px += dx; py += dy; show(); return; }
+      var n = rings[ring].length, stepX = box.clientWidth / n * 1.5, stepY = box.clientHeight / 3;
+      acc += dx; accY += dy;
+      while (acc >= stepX) { idx = (idx + 1) % n; acc -= stepX; }
+      while (acc <= -stepX) { idx = (idx - 1 + n) % n; acc += stepX; }
+      if (rings.length > 1) { if (accY <= -stepY && ring === 0) { ring = 1; idx = Math.min(idx, rings[1].length - 1); accY = 0; } else if (accY >= stepY && ring === 1) { ring = 0; idx = Math.min(idx, rings[0].length - 1); accY = 0; } }
+      show();
+    });
+    function up(e) { delete ptr[e.pointerId]; pinch = 0; acc = accY = 0; box.style.cursor = 'grab'; }
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+    box.addEventListener('dblclick', function () { setZoom(1); });
+    $('spZp').onclick = function () { setZoom(zoom * 1.3); }; $('spZm').onclick = function () { setZoom(zoom / 1.3); };
+    if ($('spRe')) $('spRe').onclick = function () { closeModal(); spinCapture(p); };
+  }
+  /** Capture: live camera, one tap per frame, with a guide. Then the frames are uploaded in small batches. */
+  function spinCapture(p) {
+    var rings = 1, ring = 0, i = 0, shots = [[], []], stream = null;
+    function stop() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+    modal('<h3 class="formtitle">🔄 Make a 360° view</h3><p class="hint"><b>' + esc(p.name) + '</b><br>Put the part on a plain background in good light. Take a photo, turn the part a little (15°), take the next one, all the way round.</p>' +
+      '<label class="lbl">How many views?</label><div class="chips"><button type="button" class="chip on" data-sr="1" data-x="stay">Spin only · 24 photos</button><button type="button" class="chip" data-sr="2" data-x="stay">Spin + from above · 48 photos</button></div>' +
+      '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srGo">Start camera</button></div>');
+    qsa('#modalBody [data-sr]').forEach(function (b) { b.onclick = function () { rings = +b.dataset.sr; qsa('#modalBody [data-sr]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+    $('srGo').onclick = function () {
+      if (!window.isSecureContext || !navigator.mediaDevices) return toast('The camera needs the installed app link (https).', 'bad');
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (st) { stream = st; window.__spinStop = stop; draw(); }, function () { toast('Camera not allowed. Allow the camera for this app.', 'bad'); });
+    };
+    function draw() {
+      var total = SPIN_FRAMES * rings, done = shots[0].length + shots[1].length;
+      modal('<h3 class="formtitle">📷 Photo ' + (done + 1) + ' of ' + total + '</h3>' +
+        '<p class="hint" style="margin:0 0 6px">' + (ring === 0 ? 'Level with the part. Turn it 15° after each photo.' : 'Now look down at about 45°. Turn it 15° after each photo.') + '</p>' +
+        '<video id="srVid" playsinline muted autoplay style="width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover"></video>' +
+        '<div style="height:6px;border-radius:3px;background:var(--line);margin:8px 0"><div style="height:100%;width:' + Math.round(done * 100 / total) + '%;background:var(--accent);border-radius:3px"></div></div>' +
+        '<div class="btns"><button type="button" class="big" data-x="stay" id="srUndo"' + (done ? '' : ' disabled') + '>↶ Undo</button><button type="button" class="big ok" data-x="stay" id="srShot">📷 Take photo</button></div>' +
+        '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button></div>', function (x) { if (x === 'close') stop(); });
+      var v = $('srVid'); v.srcObject = stream; v.play();
+      $('srShot').onclick = function () {
+        var c = document.createElement('canvas'), s = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+        c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        var q = .7, d = c.toDataURL('image/jpeg', q); while (d.length > 48000 && q > .3) { q -= .08; d = c.toDataURL('image/jpeg', q); }
+        if (d.length > 48500) return toast('The photo is too detailed. Use a plainer background.', 'bad');
+        shots[ring].push(d); if (navigator.vibrate) navigator.vibrate(30);
+        if (shots[ring].length >= SPIN_FRAMES) { if (ring + 1 < rings) ring++; else return upload(); }
+        draw();
+      };
+      $('srUndo').onclick = function () { if (!shots[ring].length && ring) ring--; shots[ring].pop(); draw(); };
+    }
+    function upload() {
+      stop();
+      var items = []; shots.forEach(function (arr, r) { arr.forEach(function (d, k) { items.push({ id: spinId(p, r, k), data: d }); }); });
+      var n = items.length, sent = 0;
+      modal('<h3 class="formtitle">⬆ Saving 360° view</h3><p class="hint" id="spUp">0 / ' + n + '</p><div class="btns"><button type="button" class="big" data-x="stay" id="spCancel" style="display:none">Close</button></div>');
+      var step = function () {
+        if (sent >= n) { toast('360° view saved', 'good'); closeModal(); return; }
+        var b = items.slice(sent, sent + 5);
+        return api('savePhotos', { items: b }).then(function (r) {
+          if (r.skipped) throw Object.assign(new Error('A photo was too big'), { business: true });
+          sent += b.length; $('spUp').textContent = sent + ' / ' + n; return step();
+        });
+      };
+      step().catch(function (e) { $('spUp').textContent = e.business ? e.message : 'The connection dropped. ' + sent + ' of ' + n + ' are saved. Retake to try again.'; $('spCancel').style.display = ''; $('spCancel').onclick = closeModal; });
+    }
   }
   function shrink(dataUrl, max, quality) {
     return new Promise(function (ok) {

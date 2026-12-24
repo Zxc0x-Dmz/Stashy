@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Inventory/Stocks",
-  "short_name": "Stocks",
+  "name": "Stashy",
+  "short_name": "Stashy",
   "description": "Workshop parts checkout, restock and cycle counting",
   "start_url": "./",
   "scope": "./",

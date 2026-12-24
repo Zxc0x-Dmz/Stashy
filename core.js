@@ -163,7 +163,7 @@ Core.prototype.move = function (p) {
     this.log_({ id: p.id, ts: now, type: type, sku: src.sku, to_loc: src.loc, qty: qty, mechanic: p.mechanic, vehicle: p.vehicle, note: p.note, device: p.device });
     if (type === 'RETURN') this.used_(src.sku, -qty);
   } else if (type === 'SEAL') {
-    if (src.type !== 'TOTE') fail_(src.loc + ' is not a bulk tote');
+    if (src.type !== 'TOTE' && !isTote_(src.loc)) fail_(src.loc + ' is not a white box');
     var was = num_(src.qty);
     this.s.update('Locations', src, { qty: qty, sealed_date: 'LOCKED ' + now.slice(0, 10), last_count: now.slice(0, 10) });
     this.log_({ id: p.id, ts: now, type: 'SEAL', sku: src.sku, to_loc: src.loc, qty: qty - was, mechanic: p.mechanic, note: 'Sealed with ' + qty + (p.note ? ' - ' + p.note : ''), device: p.device });

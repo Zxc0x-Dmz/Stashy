@@ -352,9 +352,9 @@ body { background: linear-gradient(135deg, #eef6fb 0%, #f4f6f9 45%, #fbf0f3 100%
 body:not(.sup) .sup-only { display: none !important; }
 body.sup .sup-hide { display: none !important; }
 .signin { position: fixed; inset: 0; z-index: 40; background: var(--top); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; overflow: auto; }
-.sihead { display: flex; align-items: center; gap: 14px; flex: none; }
-.siicon { width: 76px; height: 76px; border-radius: 20px; flex: none; }
-.siword { width: min(200px, 48vw); height: auto; flex: none; }
+.sihead { display: flex; align-items: center; justify-content: center; gap: 14px; flex: none; background: var(--top); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 4px; }
+.siicon { width: 64px; height: 64px; border-radius: 20px; flex: none; }
+.siword { width: min(170px, 44vw); height: auto; flex: none; }
 .sibox { background: var(--card); border-radius: var(--r-lg); padding: 22px; width: 100%; max-width: 420px; }
 .sibox .brand { color: var(--ink); flex: none; }
 .sibox h2 { margin: 14px 0 4px; }

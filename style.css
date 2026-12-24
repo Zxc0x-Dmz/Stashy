@@ -1703,4 +1703,4 @@ html:not(.site-UAE) [data-cs="AUH"], html:not(.site-UAE) [data-rs2="AUH"] { disp
 .torch { position: absolute; right: 10px; bottom: 10px; z-index: 2; min-height: 44px; padding: 0 16px; border: 2px solid #fff; border-radius: var(--r-md); background: rgba(0,0,0,.55); color: #fff; font-weight: 700; cursor: pointer; }
 .torch.on { background: #ffd23f; border-color: #ffd23f; color: #111; }
 
-.disclaimer { margin: 28px 12px 8px; text-align: center; font-size: 11px; line-height: 1.4; color: var(--mute); opacity: .8; }
+.disclaimer { margin: 28px 12px 8px; text-align: center; font-size: 12px; line-height: 1.4; color: #4b5563; }

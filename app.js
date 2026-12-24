@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.15 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.16 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -439,7 +439,6 @@
     else if (p.type === 'RETURN' || p.type === 'RECEIVE') src.qty = String(num(src.qty) + q);
     else if (p.type === 'SEAL') { if (sign > 0) { p._was = src.qty; src.qty = String(p.qty); src.sealed_date = 'LOCKED ' + today(); } }
     else if (dst) { src.qty = String(num(src.qty) - q); dst.qty = String(num(dst.qty) + q); }
-    if (sign > 0 && p.type !== 'SEAL') [src, dst].forEach(function (l) { if (l && isLocked(l)) l.sealed_date = 'OPENED ' + today(); });
   }
   function isLocked(l) { return /^LOCKED/.test((l && l.sealed_date) || ''); }
   var EFFECT_OPS = { move: 1, putAway: 1, moveStock: 1 };
@@ -450,6 +449,10 @@
 
   function setQtyNow(f) { var r = lk(f.loc, f.sku); if (r) r.qty = f.qty; }
   function enqueue(op, p, label) {
+    if (EFFECT_OPS[op] && p.type !== 'SEAL') {   // a locked box (tiger tape) cannot change until a supervisor unlocks it
+      var lb = [lk(p.loc || p.from, p.sku), lk(p.to_loc || p.to, p.sku)].filter(isLocked)[0];
+      if (lb) { toast(lb.loc + ' is locked with tiger tape. Ask a supervisor to unlock it.', 'bad'); return; }
+    }
     // the item keeps the sign-in of the person who did it, so it is logged under them even if
     // someone else signs in on this device before it is sent
     var item = { id: p.id, op: op, p: p, label: label, status: 'wait', ts: new Date().toISOString(), by: cfg.user, auth: { user: cfg.user, pin: cfg.pin } };
@@ -2464,7 +2467,7 @@
         (st.locs.length ? '<div class="wayrow"><button type="button" class="photobtn wayBtn" id="doWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button><button type="button" class="photobtn" id="doPlace"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Box place</button>' + (sel.box && !isCarton_(sel.box) ? '<button type="button" class="photobtn" id="doKind">⇄ ' + (kindOf(sel.box) === 'TOTE' ? 'Make it a blue bin' : 'Make it a white box') + '</button>' : '') + '</div>' : '') +
         '<div class="bigacts"><button type="button" class="big go" id="doOut">− Take out</button><button type="button" class="big ok" id="doAdd">+ Add stock</button></div>' +
         '<button type="button" class="big auhbtn" id="doAuh"><svg class="ic" aria-hidden="true"><use href="#i-auh"/></svg> Add to Abu Dhabi warehouse' + (function () { var a = (BY[p.sku] || []).filter(function (l) { return isCarton_(l.loc) && siteOf(l.loc).site === 'AUH'; }).reduce(function (x, l) { return x + num(l.qty); }, 0); return a ? ' <small>(' + a + ' there now)</small>' : ''; })() + '</button>' +
-        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + (function () { var bl = lk(sel.box, p.sku); return isSup() && bl && bl.type === 'TOTE' && num(bl.qty) > 0 && !isLocked(bl) ? '<button type="button" id="doLock">🔒 Lock box (tiger tape)</button>' : ''; })() + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
+        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + (function () { var bl = lk(sel.box, p.sku); return !isSup() || !bl || bl.type !== 'TOTE' ? '' : isLocked(bl) ? '<button type="button" id="doUnlock">🔓 Unlock box (tape opened)</button>' : num(bl.qty) > 0 ? '<button type="button" id="doLock">🔒 Lock box (tiger tape)</button>' : ''; })() + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
     } else {
       var title = { OUT: 'Take out', ADD: 'Add stock', RETURN: 'Return unused parts', SCRAP: 'Write off damaged parts', MOVE: 'Move to another box' }[mode];
       h += '<h4 class="formtitle">' + title + '</h4>';
@@ -2553,6 +2556,12 @@
       };
       $('doAuh').onclick = function () { askAddAuh(p.sku); };
       $('doAdd').onclick = function () { sel.mode = 'ADD'; sel.pick = null; sel.mixOk = null; sel.kind = sel.box ? kindOf(sel.box) : 'BIN'; sel.spot = sel.box && sel.kind === 'BIN' ? spotOf(sel.box) : ''; renderPart(); };
+      if ($('doUnlock')) $('doUnlock').onclick = function () {
+        var box = sel.box, sku = p.sku;
+        if (!confirm('Unlock ' + box + '? Only do this when the tiger tape is opened. The box will be counted again.')) return;
+        api('unlockBox', { id: uid(), loc: box, sku: sku, device: cfg.device }).then(function () { toast(box + ' unlocked. Take the parts you need.', 'good'); return refresh(); })
+          .then(function () { if (sel && sel.sku === sku) renderPart(); }).catch(function (e) { toast(e.business ? e.message : 'Unlocking needs a connection. Try again.', 'bad'); });
+      };
       if ($('doLock')) $('doLock').onclick = function () { askLock(p.sku, sel.box); };
       if ($('doRemove')) $('doRemove').onclick = function () { var sku = p.sku, box = sel.box; askRemove(sku, box); };
       if ($('doEditPart')) $('doEditPart').onclick = function () { askEditPart(p.sku); };

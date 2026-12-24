@@ -24,7 +24,7 @@ var ADMIN_NAME = 'Admin';
 var ROLES = { mechanic: 'Mechanic', supervisor: 'Supervisor' };
 /** Only supervisors may run these.  Mechanics can take, return, damaged, receive, restock, seal, count and add new parts
  *  (changing an existing part is checked in savePart). */
-var SUPERVISOR_OPS = { importConsumption: 1, placeOrder: 1, deletePart: 1, usage: 1, deleteBox: 1, resolveCount: 1, saveLocation: 1, saveLocations: 1, addStaff: 1, setStaff: 1, saveMap: 1, saveSetting: 1 };
+var SUPERVISOR_OPS = { importConsumption: 1, placeOrder: 1, deletePart: 1, usage: 1, deleteBox: 1, resolveCount: 1, unlockBox: 1, saveLocation: 1, saveLocations: 1, addStaff: 1, setStaff: 1, saveMap: 1, saveSetting: 1 };
 /** These never need a sign-in (the sign-in screen needs the list of names). */
 var PUBLIC_OPS = { staffNames: 1 };
 /** Everything a mechanic may do: look, and take parts out.  Every other request needs a supervisor. */
@@ -120,8 +120,22 @@ function fail_(msg, extra) { var e = new Error(msg); e.extra = extra; throw e; }
  *   RESTOCK/TRANSFER: loc (tote / source bin) -> to_loc (pick bin).
  *   SEAL: loc (a white box) is set to exactly qty and locked (tiger tape): no more counts until its stock changes.
  */
-/** A box locked with tiger tape (sealed_date 'LOCKED yyyy-mm-dd') counts as opened as soon as its stock changes. */
+/** A box locked with tiger tape has sealed_date 'LOCKED yyyy-mm-dd'.  move() refuses it; a supervisor unlocks it first (unlockBox). */
+function isLocked_(row) { return /^LOCKED/.test((row && row.sealed_date) || ''); }
 function unlock_(row, patch, now) { if (/^LOCKED/.test(row.sealed_date || '')) patch.sealed_date = 'OPENED ' + now.slice(0, 10); return patch; }
+
+/** Supervisor: open a locked box.  It shows 'OPENED date' and counts again.  p = {id, loc, sku} */
+Core.prototype.unlockBox = function (p) {
+  if (!p.id) fail_('Missing movement id');
+  if (this.s.hasMovement(p.id)) return { ok: true, duplicate: true };
+  var box = this.findLoc_(p.loc, p.sku);
+  if (!box || !isLocked_(box)) fail_(normLoc_(p.loc) + ' is not locked');
+  var now = this.nowIso();
+  this.s.update('Locations', box, { sealed_date: 'OPENED ' + now.slice(0, 10) });
+  this.log_({ id: p.id, ts: now, type: 'ADJUST', sku: box.sku, to_loc: box.loc, qty: 0, mechanic: p.mechanic, note: 'Unlocked (tiger tape opened)', device: p.device });
+  this.s.bump();
+  return { ok: true, loc: { loc: box.loc, sku: box.sku, qty: num_(box.qty), min: num_(box.min) }, version: this.s.version() };
+};
 
 Core.prototype.move = function (p) {
   if (!p.id) fail_('Missing movement id');
@@ -133,6 +147,7 @@ Core.prototype.move = function (p) {
   var src = this.findLoc_(p.loc, p.sku);
   if (!src) fail_(p.sku && this.findLoc_(p.loc) ? p.sku + ' is not in box ' + normLoc_(p.loc) : 'Location ' + p.loc + ' is not set up');
   if (!src.sku) fail_('Location ' + src.loc + ' has no part assigned');
+  if (type !== 'SEAL' && isLocked_(src)) fail_(src.loc + ' is locked with tiger tape. A supervisor must unlock it first.', { code: 'LOCKED' });
   var now = this.nowIso(), out = { ok: true };
 
   if (type === 'OUT' || type === 'SCRAP') {
@@ -155,6 +170,7 @@ Core.prototype.move = function (p) {
   } else { // RESTOCK / TRANSFER
     var dst = this.findLoc_(p.to_loc, src.sku);
     if (!dst) fail_(this.findLoc_(p.to_loc) ? normLoc_(p.to_loc) + ' has no ' + src.sku + ' yet. Use Move to another box.' : 'Location ' + p.to_loc + ' is not set up');
+    if (isLocked_(dst)) fail_(dst.loc + ' is locked with tiger tape. A supervisor must unlock it first.', { code: 'LOCKED' });
     if (num_(src.qty) < qty && !p.force)
       fail_('System shows only ' + num_(src.qty) + ' in ' + src.loc, { code: 'SHORT', have: num_(src.qty) });
     var left = num_(src.qty) - qty, movedSku = src.sku;
@@ -734,6 +750,7 @@ Core.prototype.handle = function (op, p, who) {
     case 'receiveShipment': return this.receiveShipment(p);
     case 'count': return this.count(p);
     case 'resolveCount': return this.resolveCount(p);
+    case 'unlockBox': return this.unlockBox(p);
     case 'saveLocation': return this.saveLocation(p);
     case 'saveLocations': return this.saveLocations(p);
     case 'savePart': return this.savePart(p, who);

@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.11 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.12 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -823,14 +823,23 @@
   qsa('[data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
   $('camClose').onclick = closeCam;
 
-  /** Flash button on a camera view; only shown when the phone's camera has a torch. */
-  function torchBtn(box, stream) {
-    var tr = stream && stream.getVideoTracks()[0], cap = tr && tr.getCapabilities ? tr.getCapabilities() : {};
-    if (!cap.torch) return;
+  /** Flash button on a camera view.  ctl = {has(), set(on)}; always shown, so a camera without a torch says why. */
+  function torchBtn(box, ctl) {
     var b = document.createElement('button'), on = false;
     b.type = 'button'; b.className = 'torch'; b.textContent = 'Flash'; b.setAttribute('aria-pressed', 'false');
-    b.onclick = function () { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).then(function () { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }).catch(function () { on = !on; }); };
+    b.onclick = function () {
+      if (!ctl.has()) return toast('This camera has no flash we can switch on (iPhones and laptops cannot).', 'bad');
+      on = !on; ctl.set(on).then(function () { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }).catch(function () { on = !on; toast('Could not switch the flash', 'bad'); });
+    };
     box.appendChild(b);
+  }
+  function trackTorch(stream) {   // plain camera stream (BarcodeDetector scanners)
+    var tr = stream.getVideoTracks()[0];
+    return { has: function () { return !!(tr && tr.getCapabilities && tr.getCapabilities().torch); }, set: function (on) { return tr.applyConstraints({ advanced: [{ torch: on }] }); } };
+  }
+  function h5Torch(h5) {   // html5-qrcode fallback scanner
+    var f = function () { try { return h5.getRunningTrackCameraCapabilities().torchFeature(); } catch (e) { return null; } };
+    return { has: function () { var t = f(); return !!(t && t.isSupported()); }, set: function (on) { return f().apply(on); } };
   }
   function openCam(target) {
     camTarget = target;
@@ -842,7 +851,7 @@
         var want = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'data_matrix'].filter(function (f) { return sup.indexOf(f) >= 0; });
         var det = new BarcodeDetector({ formats: want.length ? want : undefined });
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (st) {
-          camStream = st; var v = $('camVideo'); v.style.display = ''; v.srcObject = st; torchBtn($('camBox'), st); return v.play().then(function () {
+          camStream = st; var v = $('camVideo'); v.style.display = ''; v.srcObject = st; torchBtn($('camBox'), trackTorch(st)); return v.play().then(function () {
             var tick = function () {
               if (!camStream) return;
               det.detect(v).then(function (codes) {
@@ -861,7 +870,7 @@
     var box = $('camBox'); if (!$('reader')) { var d = document.createElement('div'); d.id = 'reader'; box.appendChild(d); }
     loadScript(SCAN_LIB).then(function () {
       camHtml5 = new Html5Qrcode('reader');
-      return camHtml5.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, function (txt) { camDone(txt); });
+      return camHtml5.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, function (txt) { camDone(txt); }).then(function () { torchBtn($('camBox'), h5Torch(camHtml5)); });
     }).catch(function (e) { $('camHint').textContent = 'Camera not available: ' + (e.message || e); });
   }
   function stopCam() {
@@ -1688,7 +1697,7 @@
     if (!window.isSecureContext || !navigator.mediaDevices) { onErr('The camera needs the installed app or an https page.'); return stop; }
     var fallback = function () {
       box.innerHTML = '<div id="stkReader"></div>';
-      loadScript(SCAN_LIB).then(function () { if (stopped) return; h5 = new Html5Qrcode('stkReader'); return h5.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, function (t) { hit(t); }); })
+      loadScript(SCAN_LIB).then(function () { if (stopped) return; h5 = new Html5Qrcode('stkReader'); return h5.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, function (t) { hit(t); }).then(function () { torchBtn(box, h5Torch(h5)); }); })
         .catch(function (e) { onErr('Camera not available: ' + (e && e.message || e)); });
     };
     if ('BarcodeDetector' in window) {
@@ -1696,7 +1705,7 @@
         var det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'data_matrix'].filter(function (f) { return sup.indexOf(f) >= 0; }) });
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false }).then(function (st) {
           if (stopped) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-          stream = st; box.innerHTML = '<video playsinline muted autoplay></video><div class="stkaim"></div>'; var v = box.querySelector('video'); v.srcObject = st; torchBtn(box, st);
+          stream = st; box.innerHTML = '<video playsinline muted autoplay></video><div class="stkaim"></div>'; var v = box.querySelector('video'); v.srcObject = st; torchBtn(box, trackTorch(st));
           return v.play().then(function () {
             var tick = function () { if (stopped) return; det.detect(v).then(function (codes) { (codes || []).forEach(function (c) { hit(c.rawValue); }); }).catch(function () {}).then(function () { timer = setTimeout(tick, 150); }); };
             tick();

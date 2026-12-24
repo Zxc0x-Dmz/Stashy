@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.32 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.33 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6595,6 +6595,21 @@
     g.addEventListener('pointermove', function (e) { if (mq.matches && e.pointerType === 'mouse') at(e.clientX, e.clientY); });
     g.addEventListener('pointerleave', function () { last = null; g.classList.remove('spot'); });
     window.addEventListener('scroll', function () { if (last && !raf) raf = requestAnimationFrame(paint); }, { passive: true });
+  })();
+  /* Gentle 3D tilt of the part photo toward the mouse (mouse only, not on touch or with reduced motion). */
+  (function tilt() {
+    var g = $('partGrid'), mq = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'), MAX = 6, cur = null;   // MAX = degrees
+    if (!g) return;
+    function flat() { if (cur) { cur.classList.remove('tilt'); cur = null; } }
+    g.addEventListener('pointermove', function (e) {
+      if (!mq.matches || e.pointerType !== 'mouse') return flat();
+      var card = e.target.closest && e.target.closest('.pc'), ph = card && card.querySelector('.pc-ph:not(.none)');
+      if (!ph) return flat();
+      if (card !== cur) { flat(); cur = card; card.classList.add('tilt'); }
+      var r = ph.getBoundingClientRect(), px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      ph.style.setProperty('--ry', ((px - .5) * 2 * MAX).toFixed(2) + 'deg'); ph.style.setProperty('--rx', ((.5 - py) * 2 * MAX).toFixed(2) + 'deg');
+    });
+    g.addEventListener('pointerleave', flat);
   })();
   var handlers = { scanInput: scanTake, restockInput: scanRestock, countInput: scanCount };
   onEnter('scanInput', scanTake);

@@ -1719,3 +1719,8 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
 #partGrid .pc::after { padding: 2px; background: radial-gradient(calc(var(--spot-size) * 1.15) circle at var(--sx, -999px) var(--sy, -999px), rgba(var(--spot-rgb), var(--spot-edge)), transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 #partGrid.spot .pc::before, #partGrid.spot .pc::after { opacity: 1; }
+
+/* Gentle 3D tilt of the part photo toward the mouse (mouse only; app.js adds .tilt only then).  Only the photo moves: text and layout stay still. */
+#partGrid { --tilt-ret: .45s; }
+#partGrid .pc-ph:not(.none) { transition: transform var(--tilt-ret) cubic-bezier(.2, .8, .2, 1); }
+#partGrid .pc.tilt .pc-ph:not(.none) { transform: perspective(700px) translateY(-2px) scale(1.03) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition-duration: .12s; }

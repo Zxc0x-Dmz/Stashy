@@ -1735,8 +1735,3 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
   .tabs button:active span { transform: scale(.9); }
   @media (max-width: 700px) { .tabs button::after { bottom: auto; top: 0; } }
 }
-
-/* Glare on the tilted photo: a soft white shine under the mouse (position set by app.js as --gx / --gy). */
-#partGrid .pc-ph:not(.none) { position: relative; }
-#partGrid .pc-ph:not(.none)::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, .5), transparent 55%); }
-#partGrid .pc.tilt .pc-ph:not(.none)::after { opacity: 1; }

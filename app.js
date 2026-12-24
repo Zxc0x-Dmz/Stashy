@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.28 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.29 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -5172,7 +5172,20 @@
     return { title: 'Overdue counts', list: bins.filter(function (l) { return daysSince(l.last_count) > (COUNT_EVERY[P[l.sku].abc] || 31); }) };
   }
 
+  /** 🔒 Locked boxes: white boxes taped shut with their count kept (never recounted until a supervisor unlocks them). */
+  function renderLockedBtn() {
+    var L = (snap.locations || []).filter(function (l) { return isLocked(l) && l.sku && P[l.sku]; }).sort(function (a, b) { return a.loc.localeCompare(b.loc); });
+    var b = $('lockedBtn'); b.classList.toggle('hidden', !L.length); b.textContent = '🔒 Locked boxes (' + L.length + ') · ' + L.reduce(function (a, l) { return a + num(l.qty); }, 0) + ' pcs';
+    b.onclick = function () {
+      modal('<h3>🔒 Locked boxes (' + L.length + ')</h3><p class="hint">Taped shut, count kept. They are not counted again. Tap a box to open its part.</p><div class="nphlist">' + L.map(function (l) {
+        var p = P[l.sku];
+        return '<button type="button" class="item" data-lk="' + esc(l.loc) + '" data-sku="' + esc(l.sku) + '"><span class="swatch sw-' + esc(p.model) + '"></span><span class="grow"><b>' + esc(p.name) + '</b><small class="mono"> ' + esc(codeOf(p)) + '</small><br><small><span class="mono">' + esc(l.loc) + '</span> · <b>' + num(l.qty) + ' pcs</b> · locked ' + esc(String(l.sealed_date).replace(/^LOCKED /, '')) + '</small></span></button>';
+      }).join('') + '</div><div class="btns"><button class="big" data-x="close">Close</button></div>');
+      qsa('#modalBody [data-lk]').forEach(function (x) { x.onclick = function () { var sku = x.dataset.sku, box = x.dataset.lk; closeModal(); openPart(sku, box); }; });
+    };
+  }
   function renderCount() {
+    renderLockedBtn();
     var wd = new Date().getDay(), due = dueRounds();
     var day = dayPicked != null ? dayPicked : due.length ? due[0].key : String(wd >= 1 && wd <= 5 ? wd : 0);
     $('schedDay').value = day;

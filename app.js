@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.47 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.48 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6914,6 +6914,10 @@
       snap = cached.s;
       try { applyPending(); applyFx(); index(); applyNoSticker(); renderAll(); } catch (er) { snap = { parts: [], locations: [], staff: [], counts: [], version: -1 }; }
     }
-    refresh().then(flush);
+    // nothing changed since this phone last looked (same version number): skip the 360 KB download, one tiny check is enough
+    (snap.version >= 0 && mode() !== 'DEMO' ? api('version').then(function (r) {
+      if (r.version !== snap.version) return refresh();
+      online = true; lastErr = ''; setStatus(); setTimeout(syncPhotos, 4000);
+    }, function () { return refresh(); }) : refresh()).then(flush);
   } else { showSignIn(); flush(); }
 })();

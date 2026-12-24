@@ -1724,3 +1724,14 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
 #partGrid { --tilt-ret: .8s; }
 #partGrid .pc-ph:not(.none) { transition: transform var(--tilt-ret) cubic-bezier(.2, .8, .2, 1); }
 #partGrid .pc.tilt .pc-ph:not(.none) { transform: perspective(700px) translateY(-2px) scale(1.03) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition-duration: .12s; }
+
+/* Tab hover (mouse only): the icon hops up and tilts with a springy pop, turns blue, and a blue line grows out from the middle of the tab. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tabs button { position: relative; }
+  .tabs button::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 0; height: 3px; border-radius: 3px; background: var(--accent); opacity: .55; transform: translateX(-50%); transition: width .28s cubic-bezier(.3, 1.4, .5, 1); pointer-events: none; }
+  .tabs button:not(.on):hover::after { width: 46%; }
+  .tabs button:not(.on):hover span { transform: translateY(-3px) scale(1.2) rotate(-7deg); transition-duration: .28s; }
+  .tabs button:not(.on):hover .ic { color: var(--accent); }
+  .tabs button:active span { transform: scale(.9); }
+  @media (max-width: 700px) { .tabs button::after { bottom: auto; top: 0; } }
+}

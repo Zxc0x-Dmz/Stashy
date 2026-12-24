@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.21 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.22 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -891,7 +891,7 @@
   }
 
   /* ---------------- 🔔 notices: one bell in the top bar, a pop-up with every notice (like Facebook) ---------------- */
-  var BELL_IDS = ['orderBanner', 'labelBanner', 'placeBanner', 'priceBanner', 'photoBanner', 'matBanner', 'incBanner', 'emptyBanner'];
+  var BELL_IDS = ['orderBanner', 'labelBanner', 'placeBanner', 'priceBanner', 'photoBanner', 'matBanner', 'dataBanner', 'incBanner', 'emptyBanner'];
   function bellClose() { if ($('bellPanel')) $('bellPanel').classList.add('hidden'); }
   function bellCount() {
     var n = 0; BELL_IDS.forEach(function (id) { var el = $(id); if (el && el.firstElementChild && !el.querySelector('.ok')) n++; });
@@ -1299,6 +1299,32 @@
     return api('savePart', { sku: p.sku, material: v }).then(function () { p.material = v; toast(p.name + ': ' + (v ? matName(p).toLowerCase() : 'no material'), 'good'); })
       .catch(function (e) { toast(e.business ? e.message : 'Saving needs a connection. Try again.', 'bad'); throw e; });
   }
+  /** In stock but no weight or HS code (shipping paperwork needs both): fill them in right in the list (supervisors). */
+  function noDataParts() { return partRows().filter(function (r) { return !r.p.unknown && r.total > 0 && (!(num(r.p.weight_g) > 0) || !String(r.p.hs_code || '').trim()); }).sort(function (a, b) { return b.total - a.total || a.p.name.localeCompare(b.p.name); }); }
+  function renderDataBanner() {
+    var L = isSup() ? noDataParts() : [], n = L.length;
+    $('dataBanner').innerHTML = n ? '<button type="button" class="orderbar photobar" id="dataBar"><b>⚖ ' + n + ' part' + (n > 1 ? 's' : '') + ' in stock ha' + (n > 1 ? 've' : 's') + ' no weight or HS code</b><span>needed for shipping papers · tap to fill them in</span><i>Show</i></button>' : '';
+    if (!n) return;
+    $('dataBar').onclick = function () {
+      modal('<h3>⚖ In stock, missing weight / HS code (<span id="dataLeft">' + n + '</span>)</h3><p class="hint">Type what is missing and tap Save. Weight is grams for one piece. Tap the name to open the part.</p><div class="nphlist">' + L.map(function (r) {
+        return '<div class="item matrow" data-drow="' + esc(r.p.sku) + '"><span class="swatch sw-' + esc(r.p.model) + '"></span><span class="grow"><button type="button" class="linkbtn" data-nph="' + esc(r.p.sku) + '"><b>' + esc(r.p.name) + '</b></button><small class="mono"> ' + esc(codeOf(r.p)) + '</small><br>' +
+          '<span class="matchips"><input type="number" inputmode="decimal" min="0" placeholder="Weight g" data-dw value="' + (num(r.p.weight_g) > 0 ? esc(r.p.weight_g) : '') + '" style="width:110px"> <input type="text" placeholder="HS code" data-dh value="' + esc(r.p.hs_code || '') + '" style="width:130px"> <button type="button" class="pvbtn" data-dsave>Save</button></span></span></div>';
+      }).join('') + '</div><div class="btns"><button class="big" data-x="close">Close</button></div>');
+      qsa('#modalBody [data-nph]').forEach(function (b) { b.onclick = function () { var sku = b.dataset.nph; closeModal(); openPart(sku); }; });
+      qsa('#modalBody [data-dsave]').forEach(function (b) { b.onclick = function () {
+        var row = b.closest('[data-drow]'), p = P[row.dataset.drow], w = row.querySelector('[data-dw]').value.trim(), h = row.querySelector('[data-dh]').value.trim(), patch = { sku: p.sku };
+        if (w !== '') patch.weight_g = w; if (h !== '') patch.hs_code = h;
+        if (w === '' && h === '') return toast('Type a weight or an HS code first', 'bad');
+        row.style.opacity = .5;
+        api('savePart', patch).then(function () {
+          if (patch.weight_g !== undefined) p.weight_g = w; if (patch.hs_code !== undefined) p.hs_code = h;
+          toast(p.name + ' saved', 'good');
+          if (num(p.weight_g) > 0 && String(p.hs_code || '').trim()) { row.remove(); $('dataLeft').textContent = qsa('#modalBody [data-drow]').length; } else row.style.opacity = '';
+          renderDataBanner(); bellCount();
+        }).catch(function (e) { row.style.opacity = ''; toast(e.business ? e.message : 'Saving needs a connection. Try again.', 'bad'); });
+      }; });
+    };
+  }
   function noMatParts() { return partRows().filter(function (r) { return !r.p.unknown && r.total > 0 && !MATERIALS[r.p.material]; }).sort(function (a, b) { return b.total - a.total || a.p.name.localeCompare(b.p.name); }); }
   function renderMatBanner() {   // in stock, no material yet: pick it right in the list
     var L = isSup() ? noMatParts() : [], n = L.length;
@@ -1317,7 +1343,7 @@
     };
   }
   function renderPriceBanner() {
-    renderPhotoBanner(); renderMatBanner(); renderIncBanner();
+    renderPhotoBanner(); renderMatBanner(); renderDataBanner(); renderIncBanner();
     var n = isSup() ? noPriceParts().length : 0, nAll = isSup() ? noPriceParts(true).length : 0, html = !n && nAll ? '<button type="button" class="orderbar pricebar ok" data-npl="0"><b>💶 All parts in stock have a price</b><span>' + nAll + ' catalogue part' + (nAll > 1 ? 's' : '') + ' without one (none in stock)</span><i>Prices ›</i></button>' : n ? '<button type="button" class="orderbar pricebar" data-npl="1"><b>💶 ' + n + ' part' + (n > 1 ? 's' : '') + ' in stock ha' + (n > 1 ? 've' : 's') + ' no price</b><span>they are not in the stock value</span><i>See list ›</i></button>' : '';
     ['priceBanner', 'priceBanner2'].forEach(function (id) { if ($(id)) $(id).innerHTML = html; });
     qsa('[data-npl]').forEach(function (b) { b.onclick = function () { if (b.dataset.npl === '0') { $('prNone').checked = true; $('prStock').checked = false; prLimit = 80; showTab('price'); } else openPrices(true); }; });

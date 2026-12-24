@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.51 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.52 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6505,7 +6505,6 @@
       }
       pinch = 0;
       var dx = e.clientX - last.x, dy = e.clientY - last.y; last = { x: e.clientX, y: e.clientY };
-      if (zoom > 1) { px += dx; py += dy; show(); return; }
       var n = rings[ring].length, stepX = box.clientWidth / n * 1.5, stepY = box.clientHeight / 3;
       acc += dx; accY += dy;
       while (acc >= stepX) { idx = (idx + 1) % n; acc -= stepX; }
@@ -6513,7 +6512,8 @@
       if (rings.length > 1) { if (accY <= -stepY && ring === 0) { ring = 1; idx = Math.min(idx, rings[1].length - 1); accY = 0; } else if (accY >= stepY && ring === 1) { ring = 0; idx = Math.min(idx, rings[0].length - 1); accY = 0; } }
       show();
     });
-    function up(e) { delete ptr[e.pointerId]; pinch = 0; acc = accY = 0; box.style.cursor = 'grab'; }
+    function up(e) { delete ptr[e.pointerId]; pinch = 0; acc = accY = 0; box.style.cursor = 'grab'; var r = Object.keys(ptr)[0]; if (r) last = { x: ptr[r].x, y: ptr[r].y }; }   // a finger is still down after a pinch: carry on from where it is, no jump
+    box.addEventListener('gesturestart', function (e) { e.preventDefault(); });   // iPhone: pinch zooms only the picture, never the page
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     box.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
     box.addEventListener('dblclick', function () { setZoom(1); });

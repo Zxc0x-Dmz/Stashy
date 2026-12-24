@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.30 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.31 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6583,6 +6583,19 @@
   $('meBtn').onclick = function () { if (!signedIn()) showSignIn(); else showTab('setup'); };
 
   /* ---------------- start ---------------- */
+  /* Cursor spotlight on the parts grid (mouse only, not on touch or with reduced motion). The glow position is set per card, so it also lights cards across the gaps. */
+  (function spotlight() {
+    var g = $('partGrid'), mq = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'), last = null, raf = 0;
+    if (!g) return;
+    function paint() {
+      raf = 0; if (!last) return;
+      for (var i = 0, cs = g.children; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(); cs[i].style.setProperty('--sx', (last.x - r.left) + 'px'); cs[i].style.setProperty('--sy', (last.y - r.top) + 'px'); }
+    }
+    function at(x, y) { last = { x: x, y: y }; g.classList.add('spot'); if (!raf) raf = requestAnimationFrame(paint); }
+    g.addEventListener('pointermove', function (e) { if (mq.matches && e.pointerType === 'mouse') at(e.clientX, e.clientY); });
+    g.addEventListener('pointerleave', function () { last = null; g.classList.remove('spot'); });
+    window.addEventListener('scroll', function () { if (last && !raf) raf = requestAnimationFrame(paint); }, { passive: true });
+  })();
   var handlers = { scanInput: scanTake, restockInput: scanRestock, countInput: scanCount };
   onEnter('scanInput', scanTake);
   onEnter('restockInput', scanRestock);

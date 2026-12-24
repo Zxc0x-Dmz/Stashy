@@ -1705,3 +1705,14 @@ html:not(.site-UAE) [data-cs="AUH"], html:not(.site-UAE) [data-rs2="AUH"] { disp
 
 .disclaimer { margin: 28px 12px 8px; text-align: center; font-size: 12px; line-height: 1.4; color: #4b5563; }
 .bdot { color: var(--brand); }
+
+/* Cursor spotlight on the parts grid: one soft glow follows the mouse and lights nearby card surfaces and borders together.
+   Mouse only: off on touch and with reduced motion (app.js adds .spot only then). Tune with the three variables. */
+#partGrid { --spot-size: 220px; --spot-rgb: 11, 99, 206; --spot-surface: .10; --spot-edge: .75; }
+html.dark #partGrid { --spot-rgb: 76, 155, 245; }
+#partGrid .pc { position: relative; }
+#partGrid .pc::before, #partGrid .pc::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s ease; z-index: 2; }
+#partGrid .pc::before { background: radial-gradient(var(--spot-size) circle at var(--sx, -999px) var(--sy, -999px), rgba(var(--spot-rgb), var(--spot-surface)), transparent 70%); }
+#partGrid .pc::after { padding: 2px; background: radial-gradient(calc(var(--spot-size) * 1.15) circle at var(--sx, -999px) var(--sy, -999px), rgba(var(--spot-rgb), var(--spot-edge)), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#partGrid.spot .pc::before, #partGrid.spot .pc::after { opacity: 1; }

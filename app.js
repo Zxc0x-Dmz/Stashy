@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.14 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.15 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -437,9 +437,11 @@
     if (!src) return;
     if (p.type === 'OUT' || p.type === 'SCRAP') src.qty = String(num(src.qty) - q);
     else if (p.type === 'RETURN' || p.type === 'RECEIVE') src.qty = String(num(src.qty) + q);
-    else if (p.type === 'SEAL') { if (sign > 0) { p._was = src.qty; src.qty = String(p.qty); src.sealed_date = today(); } }
+    else if (p.type === 'SEAL') { if (sign > 0) { p._was = src.qty; src.qty = String(p.qty); src.sealed_date = 'LOCKED ' + today(); } }
     else if (dst) { src.qty = String(num(src.qty) - q); dst.qty = String(num(dst.qty) + q); }
+    if (sign > 0 && p.type !== 'SEAL') [src, dst].forEach(function (l) { if (l && isLocked(l)) l.sealed_date = 'OPENED ' + today(); });
   }
+  function isLocked(l) { return /^LOCKED/.test((l && l.sealed_date) || ''); }
   var EFFECT_OPS = { move: 1, putAway: 1, moveStock: 1 };
   function applyPending() {
     index();
@@ -1077,7 +1079,7 @@
       facts += '<div class="fact"><small>' + boxKindName(loc.loc) + '</small><b class="mono">' + esc(loc.loc) + '</b></div>';
       if (!opts.blind) facts += '<div class="fact' + (low ? ' low' : '') + '"><small>' + (loc.type === 'TOTE' ? 'In tote' : 'In bin') + '</small><b>' + num(loc.qty) + '</b></div>';
       if (!opts.blind && loc.type === 'BIN') facts += '<div class="fact"><small>Min</small><b>' + num(loc.min) + '</b></div>';
-      if (loc.type === 'TOTE' && loc.sealed_date) facts += '<div class="fact"><small>Sealed</small><b style="font-size:var(--fs-md)">' + esc(loc.sealed_date) + '</b></div>';
+      if (loc.type === 'TOTE' && loc.sealed_date) facts += '<div class="fact"><small>' + (isLocked(loc) ? '🔒 Locked, no recount' : 'Sealed') + '</small><b style="font-size:var(--fs-md)">' + esc(loc.sealed_date.replace(/^LOCKED /, '')) + '</b></div>';
     }
     if (!opts.blind && loc && loc.type === 'BIN') facts += '<div class="fact"><small>In white boxes</small><b>' + toteQty + '</b></div>';
     return '<div class="card m-' + esc(part.model) + '"><div class="band"><span>' + esc(m.name) + '</span><span>' + esc(SYSTEMS[part.system] || part.system) + ' · ' + esc(part.abc) + '</span></div>' +
@@ -2134,6 +2136,20 @@
   }
 
   /** A box with one part: go straight on.  A box with several parts: show what is inside and let the user tap one. */
+  /** Lock a white box: count it once, tape it shut, and the app never asks for a recount until its stock changes. */
+  function askLock(sku, box) {
+    var p = P[sku], l = lk(box, sku); if (!l) return;
+    modal('<h3 class="formtitle">🔒 Lock ' + esc(box) + '</h3><p class="hint"><b>' + esc(p.name) + '</b> · ' + esc(codeOf(p)) + '<br>1. Count the parts in the box.<br>2. Enter the exact number.<br>3. Close the box and put <b>tiger tape</b> over the lid. Write today\'s date on the tape.<br>The app then skips this box in every count. Opening it unlocks it.</p>' +
+      '<label class="lbl">Exact quantity in the box</label><div class="stepper"><button type="button" data-step="-1">−</button><input id="lkQty" type="number" inputmode="numeric" min="1" value="' + num(l.qty) + '"><button type="button" data-step="1">+</button></div>' +
+      '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="lkGo">🔒 Lock it</button></div>');
+    $('lkGo').onclick = function () {
+      var q = Math.round(num($('lkQty').value)); if (q < 1) return toast('Quantity must be 1 or more', 'bad');
+      if (!signedIn()) return showSignIn();
+      enqueue('move', { id: uid(), type: 'SEAL', loc: box, sku: sku, qty: q, device: cfg.device }, '🔒 Locked ' + box + ' with ' + q + ' ' + p.name);
+      closeModal(); toast(box + ' locked with ' + q + '. Put the tiger tape on.', 'good');
+      if (sel && sel.sku === sku) renderPart();
+    };
+  }
   /** Supervisor: take pieces off a box because of a mistake (wrong entry, double add).  Not counted as used:
    *  saved as a count correction (a supervisor count that is approved at once), so it shows in History as ADJUST. */
   function askRemove(sku, box) {
@@ -2356,7 +2372,7 @@
     if (!list.length) return '<p class="hint empty">No box with this part yet.</p>';
     return '<div class="boxes">' + list.map(function (l) {
       var mx = Math.max.apply(null, list.map(function (x) { return num(x.qty); }).concat([1]));
-      return '<button type="button" class="boxchip' + (l.loc === sel.box ? ' on' : '') + '" data-box="' + esc(l.loc) + '" style="--q:' + Math.round(100 * Math.max(0, num(l.qty)) / mx) + '%">' + (isCarton_(l.loc) && siteOf(l.loc).site === 'AUH' ? '<span class="ktag kc"><i></i>🏭 Abu Dhabi</span>' : kindTag(kindOf(l.loc))) + '<b class="mono">' + esc(l.loc) + '</b><span>' + num(l.qty) + ' pcs</span></button>';
+      return '<button type="button" class="boxchip' + (l.loc === sel.box ? ' on' : '') + '" data-box="' + esc(l.loc) + '" style="--q:' + Math.round(100 * Math.max(0, num(l.qty)) / mx) + '%">' + (isCarton_(l.loc) && siteOf(l.loc).site === 'AUH' ? '<span class="ktag kc"><i></i>🏭 Abu Dhabi</span>' : kindTag(kindOf(l.loc))) + '<b class="mono">' + (isLocked(l) ? '🔒 ' : '') + esc(l.loc) + '</b><span>' + num(l.qty) + ' pcs</span></button>';
     }).join('') + '</div>';
   }
   function qtyField(v) {
@@ -2448,7 +2464,7 @@
         (st.locs.length ? '<div class="wayrow"><button type="button" class="photobtn wayBtn" id="doWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button><button type="button" class="photobtn" id="doPlace"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Box place</button>' + (sel.box && !isCarton_(sel.box) ? '<button type="button" class="photobtn" id="doKind">⇄ ' + (kindOf(sel.box) === 'TOTE' ? 'Make it a blue bin' : 'Make it a white box') + '</button>' : '') + '</div>' : '') +
         '<div class="bigacts"><button type="button" class="big go" id="doOut">− Take out</button><button type="button" class="big ok" id="doAdd">+ Add stock</button></div>' +
         '<button type="button" class="big auhbtn" id="doAuh"><svg class="ic" aria-hidden="true"><use href="#i-auh"/></svg> Add to Abu Dhabi warehouse' + (function () { var a = (BY[p.sku] || []).filter(function (l) { return isCarton_(l.loc) && siteOf(l.loc).site === 'AUH'; }).reduce(function (x, l) { return x + num(l.qty); }, 0); return a ? ' <small>(' + a + ' there now)</small>' : ''; })() + '</button>' +
-        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
+        '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + (function () { var bl = lk(sel.box, p.sku); return isSup() && bl && bl.type === 'TOTE' && num(bl.qty) > 0 && !isLocked(bl) ? '<button type="button" id="doLock">🔒 Lock box (tiger tape)</button>' : ''; })() + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
     } else {
       var title = { OUT: 'Take out', ADD: 'Add stock', RETURN: 'Return unused parts', SCRAP: 'Write off damaged parts', MOVE: 'Move to another box' }[mode];
       h += '<h4 class="formtitle">' + title + '</h4>';
@@ -2537,6 +2553,7 @@
       };
       $('doAuh').onclick = function () { askAddAuh(p.sku); };
       $('doAdd').onclick = function () { sel.mode = 'ADD'; sel.pick = null; sel.mixOk = null; sel.kind = sel.box ? kindOf(sel.box) : 'BIN'; sel.spot = sel.box && sel.kind === 'BIN' ? spotOf(sel.box) : ''; renderPart(); };
+      if ($('doLock')) $('doLock').onclick = function () { askLock(p.sku, sel.box); };
       if ($('doRemove')) $('doRemove').onclick = function () { var sku = p.sku, box = sel.box; askRemove(sku, box); };
       if ($('doEditPart')) $('doEditPart').onclick = function () { askEditPart(p.sku); };
       if ($('doDelPart')) $('doDelPart').onclick = function () { askDeletePart(p.sku); };
@@ -4994,7 +5011,7 @@
     var k = 0, date = start;
     while (k < 2000) { var nd = isoAdd(start, (k + 1) * ev[0], ev[1]); if (dayDiff(t, nd) > warn) break; k++; date = nd; }
     var open = isoAdd(date, -warn, 'd'), opened = dayDiff(t, open) <= 0;
-    var boxes = (snap.locations || []).filter(function (l) { return l.sku && P[l.sku] && (l.type === 'BIN' || (full && (l.type === 'TOTE' || l.type === 'CARTON'))); });
+    var boxes = (snap.locations || []).filter(function (l) { return l.sku && P[l.sku] && (l.type === 'BIN' || (full && (l.type === 'TOTE' || l.type === 'CARTON'))) && !isLocked(l); });
     var left = boxes.filter(function (l) { return !((l.last_count || '') >= open); });
     var until = dayDiff(t, date);
     var r = {

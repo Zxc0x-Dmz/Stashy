@@ -118,8 +118,11 @@ function fail_(msg, extra) { var e = new Error(msg); e.extra = extra; throw e; }
  * p = {id, type, loc, to_loc, qty, mechanic, vehicle, note, device, force}
  *   OUT/SCRAP: loc loses qty.  RETURN/RECEIVE: loc gains qty.
  *   RESTOCK/TRANSFER: loc (tote / source bin) -> to_loc (pick bin).
- *   SEAL: loc (a tote) is set to exactly qty and stamped with today's seal date.
+ *   SEAL: loc (a white box) is set to exactly qty and locked (tiger tape): no more counts until its stock changes.
  */
+/** A box locked with tiger tape (sealed_date 'LOCKED yyyy-mm-dd') counts as opened as soon as its stock changes. */
+function unlock_(row, patch, now) { if (/^LOCKED/.test(row.sealed_date || '')) patch.sealed_date = 'OPENED ' + now.slice(0, 10); return patch; }
+
 Core.prototype.move = function (p) {
   if (!p.id) fail_('Missing movement id');
   if (this.s.hasMovement(p.id)) return { ok: true, duplicate: true };   // phone retried a sent action
@@ -137,17 +140,17 @@ Core.prototype.move = function (p) {
     if (have < qty && !p.force)
       fail_('System shows only ' + have + ' in ' + src.loc, { code: 'SHORT', have: have });
     if (have < qty) this.flagCount_(src, 'Over-pick: system had ' + have + ', took ' + qty);
-    this.s.update('Locations', src, { qty: have - qty });
+    this.s.update('Locations', src, unlock_(src, { qty: have - qty }, now));
     this.log_({ id: p.id, ts: now, type: type, sku: src.sku, from_loc: src.loc, qty: qty, mechanic: p.mechanic, vehicle: p.vehicle, note: p.note, device: p.device });
     if (type === 'OUT') this.used_(src.sku, qty);
   } else if (type === 'RETURN' || type === 'RECEIVE') {
-    this.s.update('Locations', src, { qty: num_(src.qty) + qty });
+    this.s.update('Locations', src, unlock_(src, { qty: num_(src.qty) + qty }, now));
     this.log_({ id: p.id, ts: now, type: type, sku: src.sku, to_loc: src.loc, qty: qty, mechanic: p.mechanic, vehicle: p.vehicle, note: p.note, device: p.device });
     if (type === 'RETURN') this.used_(src.sku, -qty);
   } else if (type === 'SEAL') {
     if (src.type !== 'TOTE') fail_(src.loc + ' is not a bulk tote');
     var was = num_(src.qty);
-    this.s.update('Locations', src, { qty: qty, sealed_date: now.slice(0, 10), last_count: now.slice(0, 10) });
+    this.s.update('Locations', src, { qty: qty, sealed_date: 'LOCKED ' + now.slice(0, 10), last_count: now.slice(0, 10) });
     this.log_({ id: p.id, ts: now, type: 'SEAL', sku: src.sku, to_loc: src.loc, qty: qty - was, mechanic: p.mechanic, note: 'Sealed with ' + qty + (p.note ? ' - ' + p.note : ''), device: p.device });
   } else { // RESTOCK / TRANSFER
     var dst = this.findLoc_(p.to_loc, src.sku);
@@ -161,7 +164,7 @@ Core.prototype.move = function (p) {
     if (left === 0) { srcPatch.sku = ''; srcPatch.min = 0; srcPatch.sealed_date = ''; srcPatch.last_count = ''; out.released = true; }
     this.s.update('Locations', src, srcPatch);
     if (left === 0) this.labelOutdated_(src.loc);
-    this.s.update('Locations', dst, { qty: num_(dst.qty) + qty });
+    this.s.update('Locations', dst, unlock_(dst, { qty: num_(dst.qty) + qty }, now));
     this.log_({ id: p.id, ts: now, type: type, sku: movedSku, from_loc: src.loc, to_loc: dst.loc, qty: qty, mechanic: p.mechanic, note: p.note, device: p.device });
     out.to = { loc: dst.loc, sku: dst.sku, qty: num_(dst.qty) };
     out.loc = { loc: src.loc, sku: movedSku, qty: left, min: num_(src.min) };
@@ -217,7 +220,7 @@ Core.prototype.resolveCount = function (p) {
     if (!loc) fail_(c.loc + ' no longer has ' + c.sku);
     var target = p.counted !== undefined && p.counted !== '' ? Math.round(num_(p.counted)) : num_(c.counted);
     var delta = target - num_(loc.qty);
-    this.s.update('Locations', loc, { qty: target, last_count: now.slice(0, 10) });
+    this.s.update('Locations', loc, unlock_(loc, { qty: target, last_count: now.slice(0, 10) }, now));
     this.log_({ id: 'ADJ-' + c.id, ts: now, type: 'ADJUST', sku: loc.sku, to_loc: loc.loc, qty: delta, mechanic: p.by, note: 'Count correction (was ' + (target - delta) + ', counted ' + target + ')', device: p.device });
   }
   this.s.update('Counts', c, { status: p.accept ? 'APPROVED' : 'REJECTED', resolved_by: p.by || '', resolved_ts: now });

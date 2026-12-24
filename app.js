@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.22 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.23 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2269,7 +2269,7 @@
           : '<p class="hint"><b>' + esc(p.name) + '</b> · ' + esc(codeOf(p)) + ' · ' + have + ' pcs in it</p>') +
         '<label class="lbl">How many?</label><div class="stepper"><button type="button" data-step="-1">−</button><input id="mpQty" type="number" inputmode="numeric" min="1" max="' + have + '" value="' + Math.min(5, have) + '"><button type="button" data-step="1">+</button></div>' +
         '<p class="hint"><button type="button" class="pvbtn" id="mpAll">All ' + have + '</button></p>' +
-        '<label class="lbl" for="mpTo">To which box? (type or scan its code)</label><input id="mpTo" class="mono" type="text" autocapitalize="characters" list="mpList" placeholder="e.g. ' + (isTote_(loc) ? 'C1-B012' : 'C1-B012') + '" value="' + esc(to) + '">' +
+        '<label class="lbl" for="mpTo">To which box? (type or scan its code)</label><div class="scanrow"><input id="mpTo" class="mono" type="text" autocapitalize="characters" list="mpList" placeholder="e.g. ' + (isTote_(loc) ? 'C1-B012' : 'C1-B012') + '" value="' + esc(to) + '"><button type="button" class="cam" data-cam="mpTo" aria-label="Scan the box label"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> </button></div>' +
         '<datalist id="mpList">' + Object.keys(BOXES).filter(function (k) { return k !== loc; }).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>' +
         (others.length ? '<p class="hint">Boxes that already have this part:</p><div class="chips">' + others.map(function (l) { return '<button type="button" class="chip" data-mpt="' + esc(l.loc) + '">' + esc(l.loc) + ' · ' + num(l.qty) + '</button>'; }).join('') + '</div>' : '') +
         '<p class="hint" id="mpAfter"></p>' +
@@ -2281,6 +2281,7 @@
       $('mpQty').addEventListener('input', upd); $('mpTo').addEventListener('input', function () { to = $('mpTo').value; upd(); });
       qsa('#modalBody .stepper button').forEach(function (b) { b.addEventListener('click', function () { setTimeout(upd, 0); }); });
       $('mpAll').onclick = function () { $('mpQty').value = have; upd(); };
+      qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
       qsa('#modalBody [data-mpp]').forEach(function (b) { b.onclick = function () { cur = rows.filter(function (r) { return r.sku === b.dataset.mpp; })[0]; draw(); }; });
       qsa('#modalBody [data-mpt]').forEach(function (b) { b.onclick = function () { to = b.dataset.mpt; $('mpTo').value = to; upd(); }; });
       upd();

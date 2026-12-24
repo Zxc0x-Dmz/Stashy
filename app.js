@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.18 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.19 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2227,7 +2227,7 @@
       '<div class="btns" style="flex-direction:column"><button type="button" class="big ok" data-x="stay" id="mvWhole"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Move the whole box<br><small>to another rack, shelf or spot (a taken spot swaps the two boxes)</small></button>' +
       '<button type="button" class="big" data-x="stay" id="mvSome">⇄ Move some parts to another box<br><small>for example take 5 pieces and put them in another box</small></button>' +
       '<button type="button" class="big" data-x="close">Cancel</button></div>');
-    $('mvWhole').onclick = function () { askPlace(loc, after); };
+    $('mvWhole').onclick = function () { askPlace(loc, after, function () { askMove(loc, after); }); };
     $('mvSome').onclick = function () { askMoveParts(loc, after); };
   }
   function askMoveParts(loc, after) {
@@ -2566,7 +2566,7 @@
       if ($('doPlace')) $('doPlace').onclick = function () {
         var sku = p.sku, box = sel.box || (st.locs[0] && st.locs[0].loc);
         if (!box) return toast('Tap a box first', 'bad');
-        askPlace(box, function () { openPart(sku, box); });
+        askPlace(box, function () { openPart(sku, box); }, function () { openPart(sku, box); });
       };
       $('doAuh').onclick = function () { askAddAuh(p.sku); };
       $('doAdd').onclick = function () { sel.mode = 'ADD'; sel.pick = null; sel.mixOk = null; sel.kind = sel.box ? kindOf(sel.box) : 'BIN'; sel.spot = sel.box && sel.kind === 'BIN' ? spotOf(sel.box) : ''; renderPart(); };
@@ -4193,7 +4193,7 @@
   });
 
   /* ---- Where a box sits ---- */
-  function askPlace(loc, after) {
+  function askPlace(loc, after, onCancel) {   // onCancel: where Cancel goes back to (default: the window just closes)
     var m = mapData(), cur = placeOf(loc) || {}, racks = m.racks.length ? racksSorted(m).map(function (r) { return r.id; }) : RACKS.map(function (r) { return r.loc; });
     var spot = after && after.spot, spotOk = function (r0, i) { return !spot || layerSpot(r0, i) === spot; };
     if (spot) { var onlySp = racks.filter(function (id) { var r0 = rackOn(m, id); return r0 && layersOf(r0).some(function (x, i) { return spotOk(r0, i); }); }); if (onlySp.length) racks = onlySp; else spot = ''; }
@@ -4216,7 +4216,7 @@
         '<p class="hint" id="placeTxt">' + esc(placeText({ rack: rk, shelf: sh, slot: sl })) + '</p>' +
         (there ? '<div class="warn">That spot already has <b class="mono">' + esc(there) + '</b>. <b>Swap</b>: ' + esc(there) + (was ? ' goes to ' + esc(placeText(was)) : ' gets no place (set it later)') + '. <b>Mix</b>: both boxes stay in this spot.</div>' : '<p class="hint">Grey boxes already have a box in them. Pick a taken one to swap the two boxes.</p>') +
         '<div class="btns"><button type="button" class="big" data-x="close">' + (after && after.later ? 'Later' : 'Cancel') + '</button>' + (there ? '<button type="button" class="big ok" data-x="stay" id="placeMix">🔀 Mix: both here</button>' : '') + '<button type="button" class="big ok" data-x="stay" id="placeSave">' + (there ? '⇄ Swap and save' : 'Save place') + '</button></div>' +
-        (was ? '<p class="hint" style="text-align:center"><button type="button" class="pvbtn" id="placeClear">Remove its place (box taken off the rack)</button></p>' : ''));
+        (was ? '<p class="hint" style="text-align:center"><button type="button" class="pvbtn" id="placeClear">Remove its place (box taken off the rack)</button></p>' : ''), function (x) { if (x === 'close' && onCancel) onCancel(); });
       cur.shelf = sh; cur.slot = sl;
       var onRk = document.querySelector('#modalBody .rs.on'); if (onRk) onRk.scrollIntoView({ block: 'nearest', inline: 'center' });
       qsa('#modalBody [data-prk]').forEach(function (b) { b.onclick = function () { rk = b.dataset.prk; if (!was) { var f2 = firstFree(rk); if (f2) { cur.shelf = f2.shelf; cur.slot = f2.slot; } } draw(); }; });
@@ -6096,7 +6096,7 @@
       modal('<h3 class="formtitle">📍 Where is ' + esc(loc) + '?</h3><div class="warn">This box has no place on a rack yet.</div><div id="whInfo">' + boxInfoHtml(loc, false) + '</div>' +
         '<div class="btns"><button type="button" class="big" data-x="close">Close</button><button type="button" class="big ok" data-x="stay" id="whSet"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Set its place</button></div>');
       bindBoxInfo($('whInfo'), function () { whereBox(loc); }); setTimeout(fillPhotos, 0);
-      $('whSet').onclick = function () { askPlace(loc, function () { whereBox(loc); }); };
+      $('whSet').onclick = function () { askPlace(loc, function () { whereBox(loc); }, function () { whereBox(loc); }); };
       return;
     }
     var mk = rackModelOf(r);
@@ -6112,7 +6112,7 @@
     if ($('whDel')) $('whDel').onclick = function () { askDeleteBox(loc); };
     if ($('whWay')) $('whWay').onclick = function () { closeModal(); showWay(rows[0].sku, loc); };
     if ($('whParts')) $('whParts').onclick = function () { askMoveParts(loc); };
-    $('whMove').onclick = function () { askPlace(loc, function () { whereBox(loc); }); };
+    $('whMove').onclick = function () { askPlace(loc, function () { whereBox(loc); }, function () { whereBox(loc); }); };
     bindBoxInfo($('whInfo'), function () { whereBox(loc); });
     rackDrag(document.querySelector('#whRack svg'), r, { onTap: function (box, hit) { if (box && box !== loc) whereBox(box); else if (!box) showSpotInfo($('whInfo'), r, hit, function () { whereBox(loc); }); }, after: function () { renderAll(); whereBox(loc); } });
   }

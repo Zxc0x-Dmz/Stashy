@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.44 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.45 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6609,16 +6609,26 @@
       stop();
       var items = []; shots.forEach(function (arr, r) { arr.forEach(function (d, k) { items.push({ id: spinId(p, r, k), data: d }); }); });
       var n = items.length, sent = 0;
-      modal('<h3 class="formtitle">⬆ Saving 360° view</h3><p class="hint" id="spUp">0 / ' + n + '</p><div class="btns"><button type="button" class="big" data-x="stay" id="spCancel" style="display:none">Close</button></div>');
-      var step = function () {
-        if (sent >= n) { toast('360° view saved', 'good'); closeModal(); return; }
-        var b = items.slice(sent, sent + 5);
-        return api('savePhotos', { items: b }).then(function (r) {
-          if (r.skipped) throw Object.assign(new Error('A photo was too big'), { business: true });
-          sent += b.length; $('spUp').textContent = sent + ' / ' + n; return step();
+      function go() {
+        modal('<h3 class="formtitle">⬆ Saving 360° view</h3><p class="hint" id="spUp">' + sent + ' / ' + n + '</p><div class="btns"><button type="button" class="big" data-x="close" id="spClose" style="display:none">Close</button><button type="button" class="big ok" data-x="stay" id="spRetry" style="display:none">↻ Try again</button></div>');
+        $('spRetry').onclick = go;
+        var step = function (tries) {
+          if (sent >= n) { toast('360° view saved', 'good'); closeModal(); return; }
+          // one photo per request (about 50 KB): big requests fail on slow phone connections
+          return api('savePhotos', { items: [items[sent]] }).then(function (r) {
+            if (r.skipped) throw Object.assign(new Error('A photo was too big'), { business: true });
+            sent++; $('spUp').textContent = sent + ' / ' + n; return step(0);
+          }, function (e) {
+            if (!e.business && tries < 3) return new Promise(function (ok) { setTimeout(ok, 1500 * (tries + 1)); }).then(function () { return step(tries + 1); });
+            throw e;
+          });
+        };
+        step(0).catch(function (e) {
+          $('spUp').textContent = sent + ' of ' + n + ' saved. Stopped: ' + ((e && e.message) || 'connection dropped') + '. Your photos are kept: tap Try again.';
+          $('spRetry').style.display = ''; $('spClose').style.display = '';
         });
-      };
-      step().catch(function (e) { $('spUp').textContent = e.business ? e.message : 'The connection dropped. ' + sent + ' of ' + n + ' are saved. Retake to try again.'; $('spCancel').style.display = ''; $('spCancel').onclick = closeModal; });
+      }
+      go();
     }
   }
   function shrink(dataUrl, max, quality) {

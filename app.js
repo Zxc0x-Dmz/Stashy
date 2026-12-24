@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.23 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.24 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -548,6 +548,8 @@
   /* ---------------- tabs ---------------- */
   var current = 'take';
   /** Mechanics get Parts and Settings. */
+  $('brandHome').onclick = function () { closeModal(); showTab('take'); window.scrollTo(0, 0); };   // the logo always goes to Parts
+  $('brandHome').onkeydown = function (e) { if (e.key === 'Enter') this.onclick(); };
   function tabAllowed(t) { if (t === 'auh' && SITE !== 'UAE') return false;   // the Abu Dhabi store is UAE only
     return isSup() || t === 'take' || t === 'boxes' || t === 'map' || t === 'racks' || t === 'stock' || t === 'used' || t === 'setup'; }
   var tabTrail = [];   // tabs visited before this one, for the phone's Back button

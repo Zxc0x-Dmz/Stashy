@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.49 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.50 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -993,7 +993,7 @@
       if (el.offsetParent === null || el.getBoundingClientRect().top > hmax) return;   // not on screen yet
       el.dataset.state = 'loading';
       getPhoto(el.dataset.photo).then(function (d) {
-        if (d) { el.style.backgroundImage = 'url("' + d + '")'; el.dataset.state = 'ok'; el.innerHTML = ''; if (!el.dataset.phid && !el.dataset.pv) el.onclick = function (e) { e.stopPropagation(); bigPhoto(d); }; }
+        if (d) { el.style.backgroundImage = 'url("' + d + '")'; el.dataset.state = 'ok'; el.innerHTML = ''; if (!el.dataset.phid && !el.dataset.pv) el.onclick = function (e) { e.stopPropagation(); var sk = (el.closest('[data-sku]') || { dataset: {} }).dataset.sku || (el.classList.contains('pphoto') && sel && sel.sku); if (sk && P[sk] && photosOf(P[sk]).indexOf(el.dataset.photo) >= 0) photoViewer(sk, el.dataset.photo); else bigPhoto(d); }; }
         else el.dataset.state = 'none';
       });
     });
@@ -1039,7 +1039,7 @@
   function photoViewer(sku, id) {
     var p = P[sku]; if (!p) return;
     var old = document.querySelector('.photoBig'); if (old) old.remove();
-    var ids = photosOf(p), i = Math.max(0, ids.indexOf(id));
+    var ids = photosOf(p), i = Math.max(0, ids.indexOf(id)), spin = null;   // spin: the 360° frames, shown as the last slide when the part has them
     var o = document.createElement('div'); o.className = 'photoBig pv';
     var act = function (body, ok) {
       api('setPhoto', body).then(function (r) {
@@ -1049,25 +1049,27 @@
       }).catch(function (e) { toast(e.business ? e.message : 'Needs a connection. Try again.', 'bad'); });
     };
     var draw = function () {
-      ids = photosOf(P[sku]); if (!ids.length) { o.remove(); return; }
-      i = Math.min(i, ids.length - 1); var cur = ids[i];
-      o.innerHTML = '<div class="pvtop"><b>' + esc(p.name) + '</b><span>Photo ' + (i + 1) + ' of ' + ids.length + (i === 0 ? ' · ⭐ main' : '') + '</span><button type="button" class="pvx" data-pv="close" title="Close">✕</button></div>' +
-        '<div class="pvimg" data-photo="' + esc(cur) + '"></div>' +
-        (ids.length > 1 ? '<button type="button" class="pvnav l" data-pv="prev">‹</button><button type="button" class="pvnav r" data-pv="next">›</button>' : '') +
-        '<div class="pvbar">' + (i > 0 ? '<button type="button" data-pv="main">⭐ Make main photo</button>' : '') + '<button type="button" class="del" data-pv="del"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete photo</button></div>';
-      getPhoto(cur).then(function (d) { var el = o.querySelector('.pvimg'); if (el && d) { el.style.backgroundImage = 'url("' + d + '")'; el.dataset.state = 'ok'; } });
+      ids = photosOf(P[sku]); var total = ids.length + (spin ? 1 : 0); if (!total) { o.remove(); return; }
+      i = Math.min(i, total - 1); var isSpin = spin && i === ids.length, cur = ids[i];
+      o.innerHTML = '<div class="pvtop"><b>' + esc(p.name) + '</b><span>' + (isSpin ? '360° view' : 'Photo ' + (i + 1)) + ' of ' + total + (i === 0 && !isSpin ? ' · ⭐ main' : '') + '</span><button type="button" class="pvx" data-pv="close" title="Close">✕</button></div>' +
+        (isSpin ? '<div class="pvimg" data-pv="spin" style="cursor:pointer"><span class="pvspin">🔄 360° view · tap to open</span></div>' : '<div class="pvimg" data-photo="' + esc(cur) + '"></div>') +
+        (total > 1 ? '<button type="button" class="pvnav l" data-pv="prev">‹</button><button type="button" class="pvnav r" data-pv="next">›</button>' : '') +
+        (isSpin ? '' : '<div class="pvbar">' + (i > 0 ? '<button type="button" data-pv="main">⭐ Make main photo</button>' : '') + '<button type="button" class="del" data-pv="del"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete photo</button></div>');
+      getPhoto(isSpin ? spin[0][0].id : cur).then(function (d) { var el = o.querySelector('.pvimg'); if (el && d) { el.style.backgroundImage = 'url("' + d + '")'; el.dataset.state = 'ok'; } });
     };
     o.onclick = function (e) {
       var b = e.target.closest('[data-pv]'); e.stopPropagation();
       if (!b) { if (e.target === o) o.remove(); return; }
       var a = b.dataset.pv, cur = ids[i];
       if (a === 'close') o.remove();
-      else if (a === 'prev') { i = (i - 1 + ids.length) % ids.length; draw(); }
-      else if (a === 'next') { i = (i + 1) % ids.length; draw(); }
+      else if (a === 'spin') { o.remove(); spinView(p, spin); }
+      else if (a === 'prev') { i = (i - 1 + ids.length + (spin ? 1 : 0)) % (ids.length + (spin ? 1 : 0)); draw(); }
+      else if (a === 'next') { i = (i + 1) % (ids.length + (spin ? 1 : 0)); draw(); }
       else if (a === 'main') act({ sku: sku, id: cur, action: 'main' }, 'This is now the main photo');
       else if (a === 'del') { if (b.dataset.sure) act({ sku: sku, id: cur, action: 'remove' }, 'Photo deleted'); else { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; } }
     };
     document.body.appendChild(o); draw();
+    spinFind(p).then(function (r) { if (r.length && o.parentNode) { spin = r; draw(); } }).catch(function () {});
   }
   var photoT = null;
   function photoBox(part) {

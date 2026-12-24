@@ -1748,3 +1748,7 @@ html:has(#modal:not(.hidden)), html:has(#modal:not(.hidden)) body { overscroll-b
 .topback { flex: none; background: rgba(255,255,255,.16); color: #fff; border: 0; border-radius: 999px; padding: 7px 12px; font: inherit; font-weight: 600; min-height: 36px; }
 .modalback { position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; background: #fff; color: #111827; border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,.35); min-height: 40px; }
 .topback[hidden], .modalback[hidden] { display: none; }
+
+.pv .pvimg { position: relative; }
+.pvspin { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(0,0,0,.7); color: #fff; padding: 9px 16px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a photo main or delete it */

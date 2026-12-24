@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.53 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.54 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6555,7 +6555,7 @@
         d = c.toDataURL('image/jpeg', .86); for (var q = .86; d.length > 48000 && q > .5; q -= .06) d = c.toDataURL('image/jpeg', q);
         if (d.length <= 48000) break;
       }
-      return d.length > 48500 ? null : d;
+      return d.length > 48500 || d.indexOf('data:image/jpeg') !== 0 ? null : d;   // a picture that is not a real JPEG (camera not ready) is never kept
     }
     modal('<h3 class="formtitle">🔄 Make a 360° view</h3><p class="hint"><b>' + esc(p.name) + '</b><br>Put the part on a plain background in good light, centred in the picture.</p>' +
       '<label class="lbl">How should it take the photos?</label><div class="chips"><button type="button" class="chip on" data-sm="auto" data-x="stay">Auto · turn it slowly</button><button type="button" class="chip" data-sm="video" data-x="stay">Video · any speed</button><button type="button" class="chip" data-sm="tap" data-x="stay">Tap each photo</button></div>' +
@@ -6579,6 +6579,7 @@
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srAuto">▶ Start</button></div>', function (x) { if (x === 'close') stop(); });
       var v = $('srVid'); v.srcObject = stream; v.play();
       $('srAuto').onclick = function () {
+        if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and tap Start again.', 'bad');
         $('srAuto').disabled = true; var cd = 3; $('srH').textContent = 'Get ready… ' + cd;
         var t0 = setInterval(function () {
           if (--cd > 0) { $('srH').textContent = 'Get ready… ' + cd; return; }
@@ -6620,6 +6621,7 @@
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srRec">⏺ Record</button></div>', function (x) { if (x === 'close') stop(); });
       var v = $('srVid'); v.srcObject = stream; v.play();
       $('srRec').onclick = function () {
+        if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and tap Record again.', 'bad');
         var cd = 3; $('srRec').disabled = true; $('srH').textContent = 'Get ready… ' + cd;
         var t0 = setInterval(function () { if (--cd > 0) { $('srH').textContent = 'Get ready… ' + cd; return; } clearInterval(t0); vidRec(v); }, 1000);
       };
@@ -6656,6 +6658,7 @@
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button></div>', function (x) { if (x === 'close') stop(); });
       var v = $('srVid'); v.srcObject = stream; v.play();
       $('srShot').onclick = function () {
+        if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and try again.', 'bad');
         var side = Math.min(v.videoWidth, v.videoHeight), sx = (v.videoWidth - side) / 2, sy = (v.videoHeight - side) / 2;
         var d = enc(function (g, out) { g.drawImage(v, sx, sy, side, side, 0, 0, out, out); });
         if (!d) return toast('The photo is too detailed. Use a plainer background.', 'bad');

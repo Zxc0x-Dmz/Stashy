@@ -1738,3 +1738,8 @@ html.dark #partGrid { --spot-rgb: 76, 155, 245; }
 
 .spinrow { display: flex; gap: 6px; margin-top: 6px; }
 .spinrow .photobtn { flex: 1; margin: 0; }
+
+/* iPhone: scrolling up inside a window must not pull the whole page (Safari's own refresh); the window uses the real visible height */
+.modal, .sheet { overscroll-behavior: contain; }
+.sheet { -webkit-overflow-scrolling: touch; max-height: 92vh; max-height: 92dvh; }
+html:has(#modal:not(.hidden)), html:has(#modal:not(.hidden)) body { overscroll-behavior: none; }

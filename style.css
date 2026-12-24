@@ -1704,3 +1704,4 @@ html:not(.site-UAE) [data-cs="AUH"], html:not(.site-UAE) [data-rs2="AUH"] { disp
 .torch.on { background: #ffd23f; border-color: #ffd23f; color: #111; }
 
 .disclaimer { margin: 28px 12px 8px; text-align: center; font-size: 12px; line-height: 1.4; color: #4b5563; }
+.bdot { color: var(--brand); }

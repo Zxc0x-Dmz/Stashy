@@ -448,6 +448,7 @@ Core.prototype.putSetting_ = function (key, value, by) {
 
 /** Known shared settings and their check.  countPlan = when the cycle counts happen (see app.js countPlan()). */
 var SETTING_CHECKS = {
+  usedFrom: function (v) { return v === '' || (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)); },   // Used tab ignores take-outs before this day
   usdPerEur: function (v) { return typeof v === 'number' && v > 0.5 && v < 3; },   // exchange rate: US dollars for 1 euro
   incoming: function (v) {   // invoices / orders expected soon: [{id, ref, supplier, eta: 'YYYY-MM-DD', note, pages: [photo ids], by, added}]
     return Array.isArray(v) && v.length <= 200 && v.every(function (x) {
@@ -525,7 +526,7 @@ Core.prototype.saveSetting = function (p) {
   var check = SETTING_CHECKS[String(p.key || '')], v = p.value;
   if (!check) fail_('Unknown setting ' + p.key);
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } }
-  if (!check(v)) fail_(p.key === 'usdPerEur' ? 'The rate must be a number like 1.12' : p.key === 'incoming' ? 'The incoming invoice needs a date (and at most 6 pages)' : p.key === 'ctPack' ? 'Pieces per box must be a whole number' : p.key === 'reorderCfg' ? 'Months must be 1 to 36 and growth -90% to 500%' : 'This count plan is not complete');
+  if (!check(v)) fail_(p.key === 'usedFrom' ? 'Pick a date' : p.key === 'usdPerEur' ? 'The rate must be a number like 1.12' : p.key === 'incoming' ? 'The incoming invoice needs a date (and at most 6 pages)' : p.key === 'ctPack' ? 'Pieces per box must be a whole number' : p.key === 'reorderCfg' ? 'Months must be 1 to 36 and growth -90% to 500%' : 'This count plan is not complete');
   return this.putSetting_(String(p.key), JSON.stringify(v), p.by);
 };
 
@@ -655,6 +656,9 @@ Core.prototype.history = function (p) {
 Core.prototype.usage = function (p) {
   var from = String(p.from || '0000-00-00'), to = String(p.to || '9999-12-31'), types = {};
   String(p.types || 'OUT').split(',').forEach(function (t) { types[t.trim().toUpperCase()] = 1; });
+  var fresh = this.settingsRows_().filter(function (r) { return r.key === 'usedFrom'; })[0], f0 = '';
+  try { f0 = fresh ? JSON.parse(fresh.value) : ''; } catch (e) {}
+  if (f0 && f0 > from) from = f0;   // "Start fresh": older take-outs stay in the sheet but are not shown
   var rows = this.s.rows('Movements').filter(function (r) {
     var d = String(r.ts || '').slice(0, 10);
     return types[String(r.type).toUpperCase()] && d >= from && d <= to;

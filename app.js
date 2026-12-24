@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.10 (2026-12-17)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.11 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -823,6 +823,15 @@
   qsa('[data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
   $('camClose').onclick = closeCam;
 
+  /** Flash button on a camera view; only shown when the phone's camera has a torch. */
+  function torchBtn(box, stream) {
+    var tr = stream && stream.getVideoTracks()[0], cap = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+    if (!cap.torch) return;
+    var b = document.createElement('button'), on = false;
+    b.type = 'button'; b.className = 'torch'; b.textContent = 'Flash'; b.setAttribute('aria-pressed', 'false');
+    b.onclick = function () { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).then(function () { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }).catch(function () { on = !on; }); };
+    box.appendChild(b);
+  }
   function openCam(target) {
     camTarget = target;
     $('camModal').classList.remove('hidden');
@@ -833,7 +842,7 @@
         var want = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'data_matrix'].filter(function (f) { return sup.indexOf(f) >= 0; });
         var det = new BarcodeDetector({ formats: want.length ? want : undefined });
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (st) {
-          camStream = st; var v = $('camVideo'); v.style.display = ''; v.srcObject = st; return v.play().then(function () {
+          camStream = st; var v = $('camVideo'); v.style.display = ''; v.srcObject = st; torchBtn($('camBox'), st); return v.play().then(function () {
             var tick = function () {
               if (!camStream) return;
               det.detect(v).then(function (codes) {
@@ -856,7 +865,7 @@
     }).catch(function (e) { $('camHint').textContent = 'Camera not available: ' + (e.message || e); });
   }
   function stopCam() {
-    clearTimeout(camTimer);
+    clearTimeout(camTimer); var tb = $('camBox').querySelector('.torch'); if (tb) tb.remove();
     if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
     if (camHtml5) { var h = camHtml5; camHtml5 = null; h.stop().catch(function () {}).then(function () { var r = $('reader'); if (r) r.remove(); }); }
   }
@@ -1431,6 +1440,19 @@
   $('usGo').onclick = function () { if (!$('usFrom').value || !$('usTo').value) return toast('Pick both dates', 'bad'); us.from = $('usFrom').value; us.to = $('usTo').value; if (us.from > us.to) { var t = us.from; us.from = us.to; us.to = t; } us.period = 'custom'; usLoad(); };
   $('usQ').addEventListener('input', renderUsed); $('usWho').addEventListener('change', renderUsed);
   qsa('#usView [data-uv]').forEach(function (b) { b.onclick = function () { us.view = b.dataset.uv; renderUsed(); }; });
+  /** Hide every take-out before today (nothing is deleted; supervisors can pick another date). */
+  $('usFresh').onclick = function () {
+    var fd = today();   // the window is already closed when the button callback runs, so keep the date here
+    modal('<h3 class="formtitle">Start the take-out record fresh?</h3><p class="hint">Take-outs before the date below disappear from the Used tab, Parts used and the NetSuite list. Stock, boxes and history stay as they are, and nothing is deleted.</p>' +
+      '<label class="lbl">Show take-outs from<input type="date" id="usFreshDate" value="' + today() + '"></label>' +
+      '<div class="btns"><button type="button" class="big" data-x="no">Cancel</button><button type="button" class="big ok" data-x="yes">Start fresh</button></div>', function (x) {
+      var d = fd; if (x !== 'yes') return;
+      if (!/^\d{4}-\d\d-\d\d$/.test(d || '')) return toast('Pick a date', 'bad');
+      api('saveSetting', { key: 'usedFrom', value: JSON.stringify(d) }).then(function () { us.rows = null; us.key = ''; toast('Take-out record starts on ' + d, 'good'); usLoad(); })
+        .catch(function (e) { toast(e.business ? e.message : 'Needs a connection. Try again.', 'bad'); });
+    });
+    $('usFreshDate').onchange = function () { fd = this.value; };
+  };
   $('usXlsx').onclick = function () {
     var L = usLines(); if (!L.length) return toast('No take-outs to export', 'bad');
     var btn = this; btn.disabled = true;
@@ -1674,7 +1696,7 @@
         var det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'data_matrix'].filter(function (f) { return sup.indexOf(f) >= 0; }) });
         return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false }).then(function (st) {
           if (stopped) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-          stream = st; box.innerHTML = '<video playsinline muted autoplay></video><div class="stkaim"></div>'; var v = box.querySelector('video'); v.srcObject = st;
+          stream = st; box.innerHTML = '<video playsinline muted autoplay></video><div class="stkaim"></div>'; var v = box.querySelector('video'); v.srcObject = st; torchBtn(box, st);
           return v.play().then(function () {
             var tick = function () { if (stopped) return; det.detect(v).then(function (codes) { (codes || []).forEach(function (c) { hit(c.rawValue); }); }).catch(function () {}).then(function () { timer = setTimeout(tick, 150); }); };
             tick();

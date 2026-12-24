@@ -1697,3 +1697,6 @@ html:not(.site-UAE) [data-cs="AUH"], html:not(.site-UAE) [data-rs2="AUH"] { disp
 /* 4.06 · copy the SKU in Used → Parts used */
 .skucp { margin-left: 6px; padding: 3px 8px; min-height: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card, #fff); color: var(--ink); font: 600 var(--fs-xs)/1.2 inherit; cursor: pointer; vertical-align: middle; }
 .skucp:hover { border-color: var(--accent); color: var(--accent); }
+
+.torch { position: absolute; right: 10px; bottom: 10px; z-index: 2; min-height: 44px; padding: 0 16px; border: 2px solid #fff; border-radius: var(--r-md); background: rgba(0,0,0,.55); color: #fff; font-weight: 700; cursor: pointer; }
+.torch.on { background: #ffd23f; border-color: #ffd23f; color: #111; }

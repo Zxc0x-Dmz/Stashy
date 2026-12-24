@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.20 (2026-12-24)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.21 (2026-12-24)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2378,6 +2378,8 @@
       return '<button type="button" class="boxchip' + (l.loc === sel.box ? ' on' : '') + '" data-box="' + esc(l.loc) + '" style="--q:' + Math.round(100 * Math.max(0, num(l.qty)) / mx) + '%">' + (isCarton_(l.loc) && siteOf(l.loc).site === 'AUH' ? '<span class="ktag kc"><i></i>🏭 Abu Dhabi</span>' : kindTag(kindOf(l.loc))) + '<b class="mono">' + (isLocked(l) ? '🔒 ' : '') + esc(l.loc) + '</b><span>' + num(l.qty) + ' pcs</span></button>';
     }).join('') + '</div>';
   }
+  /** Faded line under the quantity: how many the tapped box holds. */
+  function qtyMaxText(p) { var l = sel.box && lk(sel.box, p.sku); return l ? 'Full quantity in ' + esc(l.loc) + ': <b>' + num(l.qty) + '</b>' : ''; }
   function qtyField(v) {
     return '<label class="lbl">How many?</label><div class="stepper"><button type="button" data-step="-1">−</button><input id="fQty" type="number" inputmode="numeric" min="1" value="' + (v || 1) + '"><button type="button" data-step="1">+</button></div>';
   }
@@ -2489,7 +2491,7 @@
       if (mode === 'RETURN') h += '<label class="lbl">Back into which box?</label>' + boxChips(st, function (l) { return l.type === 'BIN'; });
       if (mode === 'MOVE') h += '<label class="lbl">From which box?</label>' + boxChips(st, function (l) { return num(l.qty) > 0; }) + boxInput('Move to a', st);
       if (mode === 'ADD') h += boxInput('Put it in a', st);
-      h += qtyField(1);
+      h += qtyField(1) + (mode === 'MOVE' || mode === 'OUT' || mode === 'SCRAP' ? '<p class="hint" id="qtyMax" style="opacity:.55;margin-top:4px">' + qtyMaxText(p) + '</p>' : '');
       if (mode === 'RETURN' || mode === 'OUT') h += vehField(false);   // which scooter / bike the part went to (kept in the take-out record)
       if (mode === 'SCRAP') h += '<label class="lbl" for="noteInput">What is wrong? (optional)</label><input id="noteInput" placeholder="e.g. cracked in transit">';
       h += '<div class="btns"><button type="button" class="big" id="doBack">Back</button><button type="button" class="big ' + (mode === 'SCRAP' ? 'bad' : mode === 'OUT' ? 'go' : 'ok') + '" id="doGo">' + title + '</button></div>' +
@@ -2498,7 +2500,7 @@
     h += '</div>';
     modal(h);
     qsa('#modalBody [data-box]').forEach(function (b) {
-      b.onclick = function () { sel.box = b.dataset.box; if ($('lockSlot')) { $('lockSlot').innerHTML = lockBtn(p); bindLock(p); } qsa('#modalBody [data-box]').forEach(function (x) { x.classList.toggle('on', x === b); }); if ($('boxInput') && mode === 'ADD') $('boxInput').value = sel.box; };
+      b.onclick = function () { sel.box = b.dataset.box; if ($('qtyMax')) $('qtyMax').innerHTML = qtyMaxText(p); if ($('lockSlot')) { $('lockSlot').innerHTML = lockBtn(p); bindLock(p); } qsa('#modalBody [data-box]').forEach(function (x) { x.classList.toggle('on', x === b); }); if ($('boxInput') && mode === 'ADD') $('boxInput').value = sel.box; };
     });
     qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
     if ($('photoCam')) $('photoCam').onclick = function () { $('photoCamPick').click(); };    // opens the camera straight away

@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.63 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.64 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -836,7 +836,7 @@
   /** Flash button on a camera view.  ctl = {has(), set(on)}; always shown, so a camera without a torch says why. */
   function torchBtn(box, ctl) {
     var b = document.createElement('button'), on = false;
-    b.type = 'button'; b.className = 'torch'; b.textContent = 'Flash'; b.setAttribute('aria-pressed', 'false');
+    b.type = 'button'; b.className = 'torch'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>'; b.setAttribute('aria-label', 'Flash'); b.title = 'Flash'; b.setAttribute('aria-pressed', 'false');
     b.onclick = function () {
       if (!ctl.has()) return toast('This camera has no flash we can switch on (iPhones and laptops cannot).', 'bad');
       on = !on; ctl.set(on).then(function () { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }).catch(function () { on = !on; toast('Could not switch the flash', 'bad'); });

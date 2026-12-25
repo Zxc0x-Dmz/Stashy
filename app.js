@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.77 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.78 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -84,7 +84,16 @@
     try { var v = JSON.parse(localStorage.getItem(k)); if (v != null) return v; } catch (e) {}
     return memStore[k] != null ? JSON.parse(memStore[k]) : d;
   }
-  function save(k, v) { k = sk(k); var s = JSON.stringify(v); memStore[k] = s; try { localStorage.setItem(k, s); } catch (e) {} }
+  var storeWarnAt = 0;
+  /** Keeps `v` on the device.  Phone storage full: drop the big, re-creatable stock copy and try again; if the waiting actions still
+   *  cannot be kept, say so (they would be lost if the app were closed before it reconnects). */
+  function save(k, v) {
+    var key = sk(k), s = JSON.stringify(v); memStore[key] = s;
+    try { localStorage.setItem(key, s); return true; } catch (e) {}
+    try { if (k !== 'inv.snapCache') { localStorage.removeItem(sk('inv.snapCache')); localStorage.setItem(key, s); return true; } } catch (e2) {}
+    if (k === 'inv.queue' && Date.now() - storeWarnAt > 60000) { storeWarnAt = Date.now(); setTimeout(function () { toast('Phone storage is full. Your last action is not saved on the phone. Keep the app open until it says synced, and free up space.', 'bad'); }, 0); }
+    return false;
+  }
   function daysSince(d) { if (!d || !/^\d{4}-\d\d-\d\d/.test(d)) return 9999; return Math.floor((Date.now() - new Date(d.slice(0, 10)).getTime()) / 864e5); }
   function csvQ(v) { v = v == null ? '' : String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }   // one CSV cell
   function loadScript(src) {

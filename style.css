@@ -1846,3 +1846,14 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
   #partGrid .pc:active { transform: scale(.98); }
 }
 @media (prefers-reduced-motion: reduce) { #partGrid .pc { transition: none; } #partGrid .pc:hover { transform: none; } }
+
+/* Racks list: the row under the mouse lifts a little, gets a soft grey shadow and a light tint, and the rack number slides a bit. Mouse only. */
+@media (hover: hover) and (pointer: fine) {
+  .rkcard { transition: box-shadow .25s ease, transform .25s ease; }
+  .rkcard > summary { transition: background-color .25s ease; }
+  .rkcard .rkn { transition: transform .25s ease; }
+  .rkcard:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(20, 24, 31, .3); }
+  .rkcard:hover > summary { background-color: var(--soft); }
+  .rkcard:hover .rkn { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) { .rkcard, .rkcard > summary, .rkcard .rkn { transition: none; } .rkcard:hover, .rkcard:hover .rkn { transform: none; } }

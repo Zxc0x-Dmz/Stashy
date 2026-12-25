@@ -1897,3 +1897,12 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
   body .tabs button:last-child { margin-right: 0; }
 }
 @media (max-width: 340px) { body .tabs button { font-size: 11px; padding-left: 0; padding-right: 0; } }   /* the longest label (Shipments) still fits in a fifth of a 320px screen */
+
+/* Pull-to-refresh while it is reloading: the rainbow ring loader.
+ * From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/new-walrus-45
+ * MIT License, Copyright (c) mrhyddenn   (scaled down to fit, scoped to #ptr.spin, no "not-allowed" cursor) */
+#ptr.spin { animation: uvlRot .7s linear infinite; background: transparent; box-shadow: -7px -7px 7px #6359f8, 0 -7px 7px #9c32e2, 7px -7px 7px #f36896, 7px 0 7px #ff0b0b, 7px 7px 7px #ff5500, 0 7px 7px #ff9500, -7px 7px 7px #ffb700; width: 30px; height: 30px; border: 2px solid #444; }
+#ptr.spin > * { visibility: hidden; }
+#ptr.spin::after { content: ''; width: 15px; height: 15px; border: 2px solid #444; border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+@keyframes uvlRot { from { transform: translate(-50%, 70px) rotate(0); } to { transform: translate(-50%, 70px) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #ptr.spin { animation: none; } }

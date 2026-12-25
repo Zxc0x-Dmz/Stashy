@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.65 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.66 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6895,6 +6895,33 @@
       rec.onend = function () { rec = null; b.classList.remove('on'); };
       try { rec.start(); b.classList.add('on'); toast('Listening… say the part name or SKU'); } catch (er) { rec = null; }
     };
+  })();
+  /* Add to home screen suggestion.  Android (Chrome, Edge, Samsung): the browser's own install prompt on one tap.  iPhone / iPad: there is no
+   * install prompt, so we show the two steps (Share, Add to Home Screen).  Shown on touch devices only, after sign-in, not when already installed;
+   * "✕" hides it for 14 days, installing hides it for good. */
+  (function installHint() {
+    var KEY = 'inv.installHint', bar = $('installBar'), deferred = null, shown = false;
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if (!bar || standalone || EMBED || !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var snooze = load(KEY, 0); if (snooze === 'never' || (typeof snooze === 'number' && Date.now() - snooze < 14 * 864e5)) return;
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+    window.addEventListener('appinstalled', function () { save(KEY, 'never'); bar.classList.add('hidden'); });
+    $('ibX').onclick = function () { save(KEY, Date.now()); bar.classList.add('hidden'); };
+    $('ibGo').onclick = function () {
+      if (!deferred) { save(KEY, Date.now()); bar.classList.add('hidden'); return; }   // iPhone: "Got it"
+      deferred.prompt(); deferred.userChoice.then(function (r) { save(KEY, r.outcome === 'accepted' ? 'never' : Date.now()); bar.classList.add('hidden'); });
+    };
+    var t = setInterval(function () {   // wait for sign-in and a quiet moment (no window open)
+      if (shown) return clearInterval(t);
+      if (!signedIn() || !$('modal').classList.contains('hidden') || !$('camModal').classList.contains('hidden')) return;
+      if (ios) {
+        $('ibText').innerHTML = 'Tap <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> <b>Share</b>, then <b>Add to Home Screen</b>.';
+        $('ibGo').textContent = 'Got it';
+      } else if (deferred) { $('ibText').textContent = 'Opens like an app, full screen, and starts faster.'; $('ibGo').textContent = 'Install'; }
+      else return;
+      shown = true; bar.classList.remove('hidden');
+    }, 4000);
   })();
   var handlers = { scanInput: scanTake, restockInput: scanRestock, countInput: scanCount };
   onEnter('scanInput', scanTake);

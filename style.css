@@ -1870,3 +1870,15 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 @media (max-width: 340px) { .seg { flex-wrap: wrap; } .seg button { flex: 1 1 auto; } }   /* very narrow screens (folded foldables): toggle buttons wrap instead of running off the edge */
 /* Short screens (phone turned sideways): the window leaves room above it for the Back pill */
 .sheet { max-height: min(92vh, calc(100vh - 60px)); max-height: min(92dvh, calc(100dvh - 60px)); }
+
+/* Add-to-home-screen suggestion (phones and tablets, shown once in a while until it is installed or dismissed) */
+.installbar { position: fixed; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 40; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; background: var(--card); color: var(--ink); border-radius: var(--r-lg); box-shadow: 0 6px 24px rgba(20, 24, 31, .28), 0 0 0 1px var(--line); animation: ibUp .35s cubic-bezier(.2, .8, .3, 1) both; }
+.installbar.hidden { display: none; }
+.installbar img { border-radius: 10px; flex: none; }
+.ib-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.ib-t span { color: var(--mute); font-size: var(--fs-xs); line-height: 1.35; }
+.ib-t svg { width: 14px; height: 14px; vertical-align: -2px; }
+.ib-go { flex: none; border: 0; border-radius: var(--r-md); background: var(--accent); color: #fff; font-weight: 700; padding: 0 14px; min-height: 42px; }
+.ib-x { flex: none; border: 0; background: transparent; color: var(--mute); font-size: 18px; width: 40px; min-height: 42px; }
+@keyframes ibUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .installbar { animation: none; } }

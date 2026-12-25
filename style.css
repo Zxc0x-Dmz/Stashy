@@ -1882,3 +1882,6 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .ib-x { flex: none; border: 0; background: transparent; color: var(--mute); font-size: 18px; width: 40px; min-height: 42px; }
 @keyframes ibUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .installbar { animation: none; } }
+
+/* iPhone / Safari: buttons made of an icon above a label sit at the top of their box unless centred on purpose (More menu tiles, bottom tab bar) */
+.moregrid button, .tabs button { justify-content: center; text-align: center; }

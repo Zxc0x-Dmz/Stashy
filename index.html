@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stashy">
-<link rel="stylesheet" href="style.css?v=4.75">
+<link rel="stylesheet" href="style.css?v=4.76">
 </head>
 <body>
 <style>
@@ -110,6 +110,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <div id="rkList"></div>
   </section>
   <section id="tab-boxes" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-boxes"/></svg></span><div><h2>Boxes</h2><p>Every blue bin and white box, where it sits and what is in it.</p></div></div>
     <div class="filters">
       <input id="boxSearch" type="search" placeholder="Search box code, part name or SKU" autocomplete="off">
       <div class="chips" id="boxKindChips"></div>
@@ -154,6 +155,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- RESTOCK -->
   <section id="tab-restock" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-restock"/></svg></span><div><h2>Restock</h2><p>Put parts from waiting cartons into a bin or box.</p></div></div>
     <p class="hint">Cartons waiting from shipments and Abu Dhabi. Pick one and put its parts into a blue bin or white box.</p>
     <div class="scanrow">
       <input id="restockInput" class="scan" placeholder="Scan carton (CT-0001) or search a part" autocomplete="off" autocapitalize="characters">
@@ -163,10 +165,11 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
   </section>
 
   <!-- REORDER: thresholds and order quantities from real consumption (supervisors) -->
-  <section id="tab-reorder" class="tab"><div id="roBody"></div></section>
+  <section id="tab-reorder" class="tab"><div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-reorder"/></svg></span><div><h2>Reorder</h2><p>What to order next, worked out from how fast parts are used.</p></div></div><div id="roBody"></div></section>
 
   <!-- PRICES: every part's unit price, searchable, changed in place (supervisors) -->
   <section id="tab-price" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-price"/></svg></span><div><h2>Prices</h2><p>Unit price of every part. Tap a price to change it.</p></div></div>
     <div class="filters">
       <label class="search prsearch"><span aria-hidden="true">🔍</span><input id="prQ" type="search" placeholder="Search name, SKU or model… e.g. brake lever 400c" autocomplete="off"></label>
       <div class="chips" id="prModels"></div>
@@ -201,6 +204,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- STOCK -->
   <section id="tab-stock" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-stock"/></svg></span><div><h2>Stock list</h2><p>Every part, with pieces, places and value.</p></div></div>
     <div class="filters">
       <input id="stockSearch" placeholder="Search name, SKU, bin, NetSuite no." autocomplete="off">
       <div class="chips" id="modelChips"></div>
@@ -219,6 +223,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- COUNT -->
   <section id="tab-count" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-count"/></svg></span><div><h2>Count</h2><p>Count a few bins each day to keep stock correct.</p></div></div>
     <button type="button" class="pvbtn hidden" id="lockedBtn"></button>
     <div class="countHead">
       <div>
@@ -254,6 +259,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- LABELS -->
   <section id="tab-labels" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-labels"/></svg></span><div><h2>Labels</h2><p>Print bin labels, white box labels and rack signs.</p></div></div>
     <div class="seg" id="labelSeg">
       <button data-lb="BIN" class="on">Bin labels</button>
       <button data-lb="TOTE">White box labels</button>
@@ -294,6 +300,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- SETUP -->
   <section id="tab-setup" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-setup"/></svg></span><div><h2>Setup</h2><p>Your sign-in, screen and sound, counting plan and connection.</p></div></div>
     <div class="panel">
       <h3>Signed in</h3>
       <p class="hint" id="meInfo"></p>
@@ -483,9 +490,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 <div id="toast" class="toast hidden"></div>
 <div id="printArea"></div>
 
-<script src="core.js?v=4.75"></script>
-<script src="demo-seed.js?v=4.75"></script>
-<script src="walk3d.js?v=4.75"></script>
-<script src="app.js?v=4.75"></script>
+<script src="core.js?v=4.76"></script>
+<script src="demo-seed.js?v=4.76"></script>
+<script src="walk3d.js?v=4.76"></script>
+<script src="app.js?v=4.76"></script>
 </body>
 </html>

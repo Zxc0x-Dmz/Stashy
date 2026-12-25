@@ -1756,3 +1756,26 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .pvzoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .pvzoom button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); color: #111827; font-size: 22px; font-weight: 700; }
 .pv .pvimg:not(#pvSpinHost) { touch-action: pan-y; }
+
+/* From Uiverse.io by andrew-demchenk0 - https://uiverse.io/andrew-demchenk0/honest-stingray-90
+   MIT License, Copyright (c) andrew-demchenk0 (A)
+   Class names are prefixed uv- so they cannot collide with the app's own styles. Used for the Setup switches. */
+.uv-switch { font-size: 17px; position: relative; display: inline-block; width: 64px; height: 34px; flex: none; }
+.uv-switch input { opacity: 0; width: 0; height: 0; }
+.uv-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #73C0FC; transition: .4s; border-radius: 30px; }
+.uv-slider:before { position: absolute; content: ""; height: 30px; width: 30px; border-radius: 20px; left: 2px; bottom: 2px; z-index: 2; background-color: #e8e8e8; transition: .4s; }
+.uv-sun svg { position: absolute; top: 6px; left: 36px; z-index: 1; width: 24px; height: 24px; }
+.uv-moon svg { fill: #73C0FC; position: absolute; top: 5px; left: 5px; z-index: 1; width: 24px; height: 24px; }
+.uv-sun svg { animation: uv-rotate 15s linear infinite; }
+@keyframes uv-rotate { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+.uv-moon svg { animation: uv-tilt 5s linear infinite; }
+@keyframes uv-tilt { 0% { transform: rotate(0deg); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } 100% { transform: rotate(0deg); } }
+.uv-input:checked + .uv-slider { background-color: #183153; }
+.uv-input:focus-visible + .uv-slider { box-shadow: 0 0 0 3px rgba(11, 99, 206, .5); }
+.uv-input:checked + .uv-slider:before { transform: translateX(30px); }
+/* the sound switch uses a speaker symbol in place of the sun / moon drawings */
+.uv-emo { position: absolute; top: 6px; z-index: 1; font-size: 18px; line-height: 22px; width: 24px; text-align: center; }
+.uv-sun.uv-emo { left: 36px; } .uv-moon.uv-emo { left: 5px; }
+.prefrow .uv-switch input { width: 0; height: 0; }
+.prefrow label[for] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .uv-sun svg, .uv-moon svg { animation: none; } .uv-slider, .uv-slider:before { transition: none; } }

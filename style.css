@@ -1949,3 +1949,32 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .rkbar { display: block; height: 5px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; max-width: 220px; }
 .rkbar i { display: block; height: 100%; border-radius: 3px; }
 @media (max-width: 480px) { #rkList .rkcard > summary { padding: 12px; } #rkList .rkcard .rkn { min-width: 52px; padding: 5px 6px; } }
+
+/* Part window: calmer hero, compact photo tools, tidy facts, clear action levels, safe actions before the delete ones */
+.pd .pd-top { gap: 16px; }
+.pd .pd-left { width: 44%; max-width: 210px; }
+.pd .pd-ph { border: 0; border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgba(20, 24, 31, .08); overflow: hidden; }
+.pd .phcount { font-size: var(--fs-xs); color: var(--mute); text-align: center; }
+.pd .pd-left .photobtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pd .pd-left .photobtn { min-height: 38px; padding: 6px 4px; font-size: var(--fs-xs); border-radius: var(--r-md); }
+.pd .spinrow .photobtn { width: 100%; }
+.pd .pd-info h3 { font-size: var(--fs-xl); margin: 8px 0 4px; letter-spacing: -.01em; }
+.pd .pd-total { display: inline-flex; align-items: baseline; gap: 6px; margin-top: 12px; padding: 6px 12px; border-radius: var(--r-lg); background: var(--green-bg, #e8f6ee); }
+.pd .pd-total.low { background: var(--red-bg); color: var(--bad); }
+.pd .pd-total b { font-size: var(--fs-2xl, 26px); line-height: 1; }
+.pd .ordlvl { margin-top: 10px; }
+.pd .ordlvl summary { font-size: var(--fs-xs); color: var(--mute); cursor: pointer; }
+.pd .pd-facts { gap: 10px; margin-top: 16px; }
+.pd .pd-facts > div { background: var(--soft); border-radius: var(--r-md); padding: 10px 12px; gap: 2px; }
+.pd .pd-facts small { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+.pd .pd-mat { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 4px 10px !important; }
+.pd .pd-mat small { flex-basis: 100%; }
+.pd .pd-mat .pvbtn { margin-left: auto; }
+.pd .lbl { display: block; margin: 18px 0 8px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
+.pd .wayrow { margin-top: 8px; }
+.pd .bigacts { margin-top: 16px; gap: 10px; }
+.pd .bigacts .big { min-height: 58px; border-radius: 14px; font-size: var(--fs-lg); box-shadow: 0 2px 8px rgba(20, 24, 31, .16); }
+.pd .auhbtn { margin-top: 10px; border-radius: 14px; font-weight: 600; }
+.pd details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
+.pd .moreacts { gap: 8px; }
+.pd .moreacts .rmv { order: 2; }

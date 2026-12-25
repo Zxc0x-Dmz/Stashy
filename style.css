@@ -266,7 +266,7 @@ body { background: linear-gradient(135deg, #eef6fb 0%, #f4f6f9 45%, #fbf0f3 100%
 .mcard .mc { font-size: var(--fs-sm); color: var(--mute); background: var(--soft); border-radius: var(--r-lg); padding: 2px 9px; align-self: flex-start; margin-top: 4px; }
 .mcard.on { box-shadow: 0 0 0 2px var(--accent); }
 .gridhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 14px; }
 @media (max-width: 480px) { .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .pc { border: 0; padding: 0; background: var(--card); border-radius: var(--r-lg); overflow: hidden; text-align: left; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(20,24,31,.06), 0 0 0 1px var(--line); }
 .pc:active { transform: scale(.98); }
@@ -495,7 +495,7 @@ body.sup .sup-hide { display: none !important; }
 }
 
 /* Boxes tab: what is inside every box */
-.boxcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.boxcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .boxcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; }
 .boxcard .bh { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); border-left: 6px solid var(--line2); }
 .boxcard.m-OK4 .bh { border-left-color: var(--ok4); } .boxcard.m-NB3 .bh { border-left-color: var(--nb3); } .boxcard.m-NB2 .bh { border-left-color: var(--nb2); }
@@ -1481,7 +1481,7 @@ html.dark .robox { background: transparent; border-color: #333a45; }
 }
 @media (min-width: 900px) {
   /* shipments: cartons as cards in columns */
-  #shCartons { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+  #shCartons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; align-items: start; }
   #shCartons > .ctcard { margin: 0; }
   #shCartons > p { grid-column: 1 / -1; }
 }
@@ -1859,3 +1859,14 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
   .rkcard:hover .rkn { transform: translateX(4px); }
 }
 @media (prefers-reduced-motion: reduce) { .rkcard, .rkcard > summary, .rkcard .rkn { transition: none; } .rkcard:hover, .rkcard:hover .rkn { transform: none; } }
+
+/* Small phones: the header must never be wider than the screen.  Back shrinks to just the arrow, and the name / version part shortens with … instead of pushing the bell off screen. */
+.brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.topback { font-size: 20px; line-height: 1; }
+.topback .tb-l { font-size: 15px; }
+@media (max-width: 430px) { .topback .tb-l { display: none; } .topback { padding: 0; width: 38px; } }
+@media (max-width: 360px) { #topVer { display: none; } }   /* the version is also on Setup and the sign-in screen */
+.countHead select { max-width: 100%; }
+@media (max-width: 340px) { .seg { flex-wrap: wrap; } .seg button { flex: 1 1 auto; } }   /* very narrow screens (folded foldables): toggle buttons wrap instead of running off the edge */
+/* Short screens (phone turned sideways): the window leaves room above it for the Back pill */
+.sheet { max-height: min(92vh, calc(100vh - 60px)); max-height: min(92dvh, calc(100dvh - 60px)); }

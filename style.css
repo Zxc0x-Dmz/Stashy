@@ -1039,9 +1039,13 @@ body:has(#dragBar) #picPill, body:has(#selBar) #picPill { bottom: calc(140px + e
 /* waiting for the server: spinning circle on the tapped button, moving bar at the top */
 button.busy { pointer-events: none; -webkit-text-fill-color: transparent; }
 button.busy > * { opacity: 0; }
-button.busy::after { content: ''; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; box-sizing: border-box;
-  border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: .9; animation: busySpin .7s linear infinite; }
-@keyframes busySpin { to { transform: rotate(360deg); } }
+/* busy button: three dots lighting up in turn (was a spinning ring) */
+button.busy::after { content: ''; position: absolute; inset: 0; margin: auto; width: 7px; height: 7px; border-radius: 50%; animation: busyDots .9s linear infinite; }
+@keyframes busyDots {
+  0%, 100% { background: transparent; box-shadow: -13px 0 currentColor, 13px 0 transparent; }
+  33% { background: currentColor; box-shadow: -13px 0 transparent, 13px 0 transparent; }
+  66% { background: transparent; box-shadow: -13px 0 transparent, 13px 0 currentColor; }
+}
 #netBar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100000; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
 #netBar.on { opacity: 1; }
 #netBar i { position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, #f2c200, var(--blue), transparent); animation: netMove 1.1s ease-in-out infinite; }

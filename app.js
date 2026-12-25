@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.57 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.59 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6874,6 +6874,27 @@
       ph.style.setProperty('--ry', ((px - .5) * 2 * MAX).toFixed(2) + 'deg'); ph.style.setProperty('--rx', ((.5 - py) * 2 * MAX).toFixed(2) + 'deg');
     });
     g.addEventListener('pointerleave', flat);
+  })();
+  /* Voice search: the mic in the Parts search box (Web Speech API; only shown where the phone / browser has it).
+   * Say a part name or a SKU; the words go into the search box as you speak. */
+  (function voiceSearch() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $('voiceSearch'), rec = null;
+    if (!SR || !b) return;
+    b.hidden = false;
+    b.onclick = function () {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onresult = function (e) {
+        var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+        t = t.replace(/\s+/g, ' ').trim(); if (/^[\d\s-]+$/.test(t)) t = t.replace(/[\s-]/g, '');   // spoken digits "1 2 3 4" -> 1234
+        var inp = $('scanInput'); inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      rec.onerror = function (e) {
+        toast(e.error === 'not-allowed' ? 'Allow the microphone for this app to search by voice.' : e.error === 'service-not-allowed' ? 'Voice search does not work in this mode. Open Stashy in Safari instead.' : e.error === 'no-speech' ? 'I did not hear anything. Try again.' : 'Voice search failed. Try again.', 'bad');
+      };
+      rec.onend = function () { rec = null; b.classList.remove('on'); };
+      try { rec.start(); b.classList.add('on'); toast('Listening… say the part name or SKU'); } catch (er) { rec = null; }
+    };
   })();
   var handlers = { scanInput: scanTake, restockInput: scanRestock, countInput: scanCount };
   onEnter('scanInput', scanTake);

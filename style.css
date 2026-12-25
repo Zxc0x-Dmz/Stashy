@@ -1885,3 +1885,11 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 
 /* iPhone / Safari: buttons made of an icon above a label sit at the top of their box unless centred on purpose (More menu tiles, bottom tab bar) */
 .moregrid button, .tabs button { justify-content: center; text-align: center; }
+
+/* Phone bottom bar: the buttons share the whole width evenly (an old "swipeable row" setting kept them bunched to the left, with a fade on the right edge and a 28px gap) */
+@media (max-width: 700px) {
+  .tabs { -webkit-mask-image: none !important; mask-image: none !important; scroll-snap-type: none; }
+  body .tabs button { flex: 1 1 0; min-width: 0; margin: 0; scroll-snap-align: none; }
+  body .tabs button:last-child { margin-right: 0; }
+}
+@media (max-width: 340px) { body .tabs button { font-size: 11px; padding-left: 0; padding-right: 0; } }   /* the longest label (Shipments) still fits in a fifth of a 320px screen */

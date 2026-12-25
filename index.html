@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stashy">
-<link rel="stylesheet" href="style.css?v=4.73">
+<link rel="stylesheet" href="style.css?v=4.74">
 </head>
 <body>
 <style>
@@ -65,6 +65,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
   <div id="countAlert" class="calert" hidden></div>
   <!-- MAP: where is a part in the workshop; stickman walks there.  Supervisors draw the workshop. -->
   <section id="tab-map" class="tab">
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-map"/></svg></span><div><h2>Workshop map</h2><p>Find where a part is kept, or walk through the workshop in 3D.</p></div></div>
     <div id="mapDraftNote"></div>
     <div id="mapFind">
       <label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="mapQ" type="search" placeholder="Where is…? Type a part name or SKU (e.g. mainboard controller C1)" autocomplete="off"></label>
@@ -72,7 +73,8 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     </div>
     <div id="mapSteps"></div>
     <div class="mapviews">
-      <div class="mapcard"><div class="mapcap" id="mapCap">Workshop (top view)</div><div id="mapTop"></div></div>
+      <div class="mapcard"><div class="mapcap" id="mapCap">Workshop (top view)</div><div id="mapTop"></div>
+        <div class="maplegend" aria-label="Colour key"><span><i style="background:var(--ok4)"></i>ES400C</span><span><i style="background:var(--nb3)"></i>C1</span><span><i style="background:var(--nb2)"></i>A200</span><span><i style="background:var(--sn1)"></i>SN1</span><span><i style="background:#c3c8d0"></i>Universal</span><span class="ml-r">R01 to R23 are the racks</span></div></div>
       <div class="mapcard" id="layersCard" style="display:none"><div class="mapcap">Layers</div><div id="mapLayers"></div></div>
       <div class="mapcard" id="rackCard" style="display:none"><div class="mapcap" id="rackCap">Rack (front view)</div><div id="mapRack"></div></div>
     </div>
@@ -480,9 +482,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 <div id="toast" class="toast hidden"></div>
 <div id="printArea"></div>
 
-<script src="core.js?v=4.73"></script>
-<script src="demo-seed.js?v=4.73"></script>
-<script src="walk3d.js?v=4.73"></script>
-<script src="app.js?v=4.73"></script>
+<script src="core.js?v=4.74"></script>
+<script src="demo-seed.js?v=4.74"></script>
+<script src="walk3d.js?v=4.74"></script>
+<script src="app.js?v=4.74"></script>
 </body>
 </html>

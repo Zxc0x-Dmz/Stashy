@@ -1906,3 +1906,28 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 #ptr.spin::after { content: ''; width: 15px; height: 15px; border: 2px solid #444; border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 @keyframes uvlRot { from { transform: translate(-50%, 70px) rotate(0); } to { transform: translate(-50%, 70px) rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #ptr.spin { animation: none; } }
+
+/* Map tab: professional layout.  Header, one wide map card with a colour key, calm buttons. */
+.maphead { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; }
+.maphead .mh-ic { flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; }
+.maphead .mh-ic .ic { width: 22px; height: 22px; }
+.maphead h2 { margin: 0; font-size: var(--fs-xl); line-height: 1.2; }
+.maphead p { margin: 2px 0 0; color: var(--mute); font-size: var(--fs-sm); }
+#tab-map.editing .maphead, #tab-map.editing .maplegend { display: none; }
+#tab-map #mapFind .search { box-shadow: 0 1px 2px rgba(20, 24, 31, .06); }
+#mapSteps > .walk3d { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 700; letter-spacing: .01em; box-shadow: 0 2px 8px rgba(20, 24, 31, .18); transition: transform .15s, box-shadow .15s; }
+@media (hover: hover) { #mapSteps > .walk3d:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(20, 24, 31, .24); } }
+#mapSteps > .hint { margin: 8px 0 0; }
+.mapviews { gap: 14px; }
+.mapviews:has(#rackCard[style*="none"]) { grid-template-columns: minmax(0, 1fr); }
+.mapcard { border-radius: var(--r-lg); padding: 12px; box-shadow: 0 1px 3px rgba(20, 24, 31, .06); }
+.mapcap { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; padding: 2px 2px 10px; }
+.mapcap::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+#mapTop svg { max-height: 76vh; margin: 0 auto; border-radius: var(--r-md); }
+.maplegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 2px 2px; margin-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--mute); }
+.maplegend span { display: inline-flex; align-items: center; gap: 6px; }
+.maplegend i { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.maplegend .ml-r { margin-left: auto; }
+#mapEditOpen { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+@media (hover: hover) { #mapEditOpen:hover { box-shadow: inset 0 0 0 1.5px var(--ink); } }
+@media (max-width: 480px) { .maplegend .ml-r { margin-left: 0; width: 100%; } .maphead p { font-size: var(--fs-xs); } }

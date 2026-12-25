@@ -1931,3 +1931,21 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 #mapEditOpen { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
 @media (hover: hover) { #mapEditOpen:hover { box-shadow: inset 0 0 0 1.5px var(--ink); } }
 @media (max-width: 480px) { .maplegend .ml-r { margin-left: 0; width: 100%; } .maphead p { font-size: var(--fs-xs); } }
+
+/* Racks tab: professional layout (same header as Map, stat tiles, roomy cards with a fill bar, two columns on wide screens) */
+#tab-racks .filters { margin-bottom: 10px; }
+#tab-racks .filters .search { box-shadow: 0 1px 2px rgba(20, 24, 31, .06); }
+#tab-racks.tab .rkstats, .rkstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0 0 12px; }
+.rkstats > div { background: var(--card); border-radius: var(--r-md); padding: 10px 14px; box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 1px; }
+.rkstats b { font-size: var(--fs-xl); font-weight: 800; line-height: 1.15; }
+.rkstats span { font-size: var(--fs-xs); color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.rkstats .warn { background: var(--amber-bg); box-shadow: 0 0 0 1px var(--amber-bd); }
+.rkexp { padding: 8px 0 12px; }
+#rkList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 12px; align-items: start; }
+#rkList .rkcard { margin: 0; border-radius: var(--r-lg); border-left-width: 6px; box-shadow: 0 1px 3px rgba(20, 24, 31, .06); }
+#rkList .rkcard[open] { grid-column: 1 / -1; }
+#rkList .rkcard > summary { padding: 14px 16px; }
+#rkList .rkcard .rkn { background: var(--soft); border-radius: 10px; padding: 6px 10px; min-width: 62px; text-align: center; }
+.rkbar { display: block; height: 5px; border-radius: 3px; background: var(--soft); margin-top: 8px; overflow: hidden; max-width: 220px; }
+.rkbar i { display: block; height: 100%; border-radius: 3px; }
+@media (max-width: 480px) { #rkList .rkcard > summary { padding: 12px; } #rkList .rkcard .rkn { min-width: 52px; padding: 5px 6px; } }

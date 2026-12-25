@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stashy">
-<link rel="stylesheet" href="style.css?v=4.74">
+<link rel="stylesheet" href="style.css?v=4.75">
 </head>
 <body>
 <style>
@@ -103,8 +103,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <div id="auhList"></div>
   </section>
   <section id="tab-racks" class="tab">
-    <div class="filters"><input id="rkSearch" type="search" placeholder="Search a rack, box code, part name or SKU" autocomplete="off"></div>
-    <div id="rkSummary" class="summary"></div>
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-racks"/></svg></span><div><h2>Racks</h2><p>Every rack, shelf and box, and what is inside.</p></div></div>
+    <div class="filters"><label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="rkSearch" type="search" placeholder="Search a rack, box code, part name or SKU" autocomplete="off"></label></div>
+    <div id="rkSummary" class="rkstats"></div>
     <div class="rkexp"><span>⬇ Export all racks: every shelf, every place, what is in it</span><button type="button" class="pvbtn" id="rkXlsx">⬇ Excel (one tab per rack)</button><button type="button" class="pvbtn" id="rkCsv">⬇ CSV</button><button type="button" class="pvbtn" id="rkPdf">⬇ PDF</button></div>
     <div id="rkList"></div>
   </section>
@@ -482,9 +483,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 <div id="toast" class="toast hidden"></div>
 <div id="printArea"></div>
 
-<script src="core.js?v=4.74"></script>
-<script src="demo-seed.js?v=4.74"></script>
-<script src="walk3d.js?v=4.74"></script>
-<script src="app.js?v=4.74"></script>
+<script src="core.js?v=4.75"></script>
+<script src="demo-seed.js?v=4.75"></script>
+<script src="walk3d.js?v=4.75"></script>
+<script src="app.js?v=4.75"></script>
 </body>
 </html>

@@ -1779,3 +1779,14 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .prefrow .uv-switch input { width: 0; height: 0; }
 .prefrow label[for] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .uv-sun svg, .uv-moon svg { animation: none; } .uv-slider, .uv-slider:before { transition: none; } }
+
+/* From Uiverse.io by ozgeozkaraa01 - https://uiverse.io/ozgeozkaraa01/sharp-rattlesnake-74
+   MIT License, Copyright (c) ozgeozkaraa01 (Özgenur Özkara)
+   Class names are prefixed uvf- so they cannot collide with the app's own styles. Used for the PIN field on the sign-in screen.
+   Changes: full width instead of max 200px, 16px text (stops iPhone zooming in), hover/focus rule scoped to this field only. */
+.uvf-group { display: flex; line-height: 30px; align-items: center; position: relative; width: 100%; }
+.uvf-input { width: 100%; height: 45px; line-height: 30px; padding: 0 1rem 0 3rem; font-size: 16px; border: 2px solid transparent; border-radius: 10px; outline: none; background-color: #f8fafc; color: #0d0c22; transition: .5s ease; }
+.uvf-input::placeholder { color: #94a3b8; }
+.uvf-input:focus, .uvf-input:hover { outline: none; border-color: rgba(129, 140, 248); background-color: #fff; box-shadow: 0 0 0 5px rgb(129 140 248 / 30%); }
+.uvf-icon { position: absolute; left: 1rem; fill: none; width: 1rem; height: 1rem; color: #64748b; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .uvf-input { transition: none; } }

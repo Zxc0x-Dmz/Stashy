@@ -1978,3 +1978,7 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .pd details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
 .pd .moreacts { gap: 8px; }
 .pd .moreacts .rmv { order: 2; }
+
+/* Wide screens: the tab bar lines up with the page below it instead of stretching across the whole monitor */
+@media (min-width: 1101px) { .tabs { padding-inline: max(8px, calc((100% - 1100px) / 2)); } }
+@media (min-width: 1600px) { .tabs { padding-inline: max(8px, calc((100% - 1400px) / 2)); } }

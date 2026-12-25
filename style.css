@@ -1812,7 +1812,7 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 /* From Uiverse.io by FColombati - https://uiverse.io/FColombati/spotty-snake-82
    MIT License, Copyright (c) FColombati (Francesco Colombati)
    Prefixed uvb- so nothing else changes.  Changes: spans instead of divs (valid inside a button), the app's font, the text gradient
-   is a little darker (the original is too faint on the grey), a keyboard focus ring, wide variant for Sign in. */
+   is solid dark grey instead of a grey gradient (easier to read), a keyboard focus ring, wide variant for Sign in. */
 .uvb { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: rgba(0, 0, 0, 0); position: relative; border-radius: 100em; background-color: rgba(0, 0, 0, 0.75); font-size: 16px;
   box-shadow: -0.15em -0.15em 0.15em -0.075em rgba(5, 5, 5, 0.25), 0.0375em 0.0375em 0.0675em 0 rgba(5, 5, 5, 0.1); }
 .uvb::after { content: ""; position: absolute; z-index: 0; width: calc(100% + 0.3em); height: calc(100% + 0.3em); top: -0.15em; left: -0.15em; border-radius: inherit;
@@ -1827,9 +1827,8 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .uvb:hover .uvb-inner { clip-path: inset(clamp(1px, 0.0625em, 2px) clamp(1px, 0.0625em, 2px) clamp(1px, 0.0625em, 2px) clamp(1px, 0.0625em, 2px) round 100em);
   box-shadow: 0.1em 0.15em 0.05em 0 inset rgba(5, 5, 5, 0.75), -0.025em -0.03em 0.05em 0.025em inset rgba(5, 5, 5, 0.5), 0.25em 0.25em 0.2em 0 inset rgba(5, 5, 5, 0.5),
     0 0 0.05em 0.5em inset rgba(255, 255, 255, 0.15), 0 0 0 0 inset rgba(255, 255, 255, 1), 0.12em 0.12em 0.12em inset rgba(255, 255, 255, 0.25), -0.075em -0.12em 0.2em 0.1em inset rgba(5, 5, 5, 0.25); }
-.uvb .uvb-t { position: relative; z-index: 4; font-family: inherit; letter-spacing: -0.05em; font-weight: 600; color: rgba(0, 0, 0, 0); background-image: linear-gradient(135deg, rgba(15, 15, 15, 1), rgba(55, 55, 55, 1));
-  -webkit-background-clip: text; background-clip: text; transition: transform 250ms ease; display: flex; align-items: center; justify-content: center; gap: 6px; will-change: transform; text-shadow: rgba(0, 0, 0, 0.1) 0 0 0.1em; -webkit-user-select: none; user-select: none; }
-.uvb .uvb-t svg { color: #1a1a1a; width: 20px; height: 20px; }   /* the icon is a drawing, not text: give it a solid colour */
+.uvb .uvb-t { position: relative; z-index: 4; font-family: inherit; letter-spacing: -0.05em; font-weight: 600; color: #262626; transition: transform 250ms ease; display: flex; align-items: center; justify-content: center; gap: 6px; will-change: transform; text-shadow: rgba(0, 0, 0, 0.1) 0 0 0.1em; -webkit-user-select: none; user-select: none; }
+.uvb .uvb-t svg { width: 20px; height: 20px; }
 .uvb:hover .uvb-t { transform: scale(0.975); }
 .uvb:active .uvb-inner { transform: scale(0.975); }
 .uvb:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

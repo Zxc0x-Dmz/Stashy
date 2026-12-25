@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.80 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.81 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1878,7 +1878,7 @@
     renderOrderBanner();
     renderLabelBanner();
     var q = $('scanInput').value.trim(), onlyStock = $('inStockOnly').checked, hidOut = 0;
-    $('modelCards').innerHTML = MODEL_CARDS.map(function (m) {
+    $('modelCards').innerHTML = MODEL_CARDS.filter(function (m) { return m.k !== 'UNI' || snap.parts.some(function (p) { return p.model === 'UNI'; }); }).map(function (m) {
       var parts = snap.parts.filter(function (p) { return p.model === m.k; });
       var inStock = parts.filter(function (p) { return stockOf(p.sku).total > 0; }).length;
       return '<button type="button" class="mcard m-' + m.k + (gridModel === m.k ? ' on' : '') + '" data-model="' + m.k + '"><span class="mband"></span><span class="mt">' + m.t + '</span>' +

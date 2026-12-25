@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.78 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.79 (2026-12-25)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1561,7 +1561,7 @@
     if (!$('prList')) return;
     $('prModels').innerHTML = [['', 'All']].concat(modelList()).map(function (x) {
       return '<button class="chip' + (prModel === x[0] ? ' on' : '') + '" data-pm="' + x[0] + '">' + (x[0] ? '<i class="sw-' + x[0] + '"></i>' : '') + x[1] + '</button>'; }).join('');
-    qsa('#prModels [data-pm]').forEach(function (c) { c.onclick = function () { prModel = c.dataset.pm; prLimit = 80; renderPrices(); }; });
+    qsa('#prModels [data-pm]').forEach(function (c) { c.onclick = function () { prModel = c.dataset.pm; prLimit = 80; saveFilters(); renderPrices(); }; });
     var w = $('prQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), none = $('prNone').checked, inStock = $('prStock').checked;
     var all = partRows().filter(function (r) { return !r.p.unknown; });
     var rows = all.filter(function (r) {
@@ -1625,8 +1625,8 @@
     setTimeout(fillPhotos, 0);
   }
   $('prQ').addEventListener('input', function () { prLimit = 80; renderPrices(); });
-  $('prNone').addEventListener('change', function () { prLimit = 80; renderPrices(); });
-  $('prStock').addEventListener('change', function () { prLimit = 80; renderPrices(); });
+  $('prNone').addEventListener('change', function () { prLimit = 80; saveFilters(); renderPrices(); });
+  $('prStock').addEventListener('change', function () { prLimit = 80; saveFilters(); renderPrices(); });
   $('prMore').onclick = function () { prLimit += 120; renderPrices(); };
   var npQ = '';
   function showNoPrice(all) {
@@ -2810,6 +2810,21 @@
 
   /* ---------------- STOCK ---------------- */
   var stockModel = '', stockLoc = '', stockMat = '';
+  /* Filters on the Stock list and Prices tabs are kept on this device (not the search text), so they are still set next time. */
+  function saveFilters() {
+    save('inv.filters', { sm: stockModel, sl: stockLoc, st: stockMat, low: $('lowOnly').checked, has: $('stockedOnly').checked, pm: prModel, pn: $('prNone').checked, ps: $('prStock').checked });
+  }
+  (function restoreFilters() {
+    var f = load('inv.filters', null); if (!f || typeof f !== 'object') return;
+    if (f.sm === '' || MODELS[f.sm]) stockModel = f.sm || '';
+    if (f.sl === '' || f.sl === 'DXB' || f.sl === 'AUH') stockLoc = f.sl || '';
+    if (f.st === '' || f.st === 'NONE' || MATERIALS[f.st]) stockMat = f.st || '';
+    if (f.pm === '' || MODELS[f.pm]) prModel = f.pm || '';
+    if (typeof f.low === 'boolean') $('lowOnly').checked = f.low;
+    if (typeof f.has === 'boolean') $('stockedOnly').checked = f.has;
+    if (typeof f.pn === 'boolean') $('prNone').checked = f.pn;
+    if (typeof f.ps === 'boolean') $('prStock').checked = f.ps;
+  })();
   function partRows() {
     var parts = snap.parts.slice();
     Object.keys(BY).forEach(function (sku) {   // stock in a box whose part is not in the Parts list
@@ -2830,11 +2845,11 @@
     $('modelChips').innerHTML = [''].concat(Object.keys(MODELS)).map(function (k) {
       return '<button class="chip' + (stockModel === k ? ' on' : '') + '" data-m="' + k + '">' + (k ? '<i class="sw-' + k + '"></i>' + k : 'All') + '</button>';
     }).join('');
-    qsa('#modelChips .chip').forEach(function (c) { c.onclick = function () { stockModel = c.dataset.m; renderStock(); }; });
+    qsa('#modelChips .chip').forEach(function (c) { c.onclick = function () { stockModel = c.dataset.m; saveFilters(); renderStock(); }; });
     $('locChips').innerHTML = [['', 'All locations'], ['DXB', '📍 ' + WS_NAME + ''], ['AUH', '🏭 Abu Dhabi']].map(function (x) { return '<button class="chip' + (stockLoc === x[0] ? ' on' : '') + '" data-l="' + x[0] + '">' + x[1] + '</button>'; }).join('');
-    qsa('#locChips .chip').forEach(function (c) { c.onclick = function () { stockLoc = c.dataset.l; renderStock(); }; });
+    qsa('#locChips .chip').forEach(function (c) { c.onclick = function () { stockLoc = c.dataset.l; saveFilters(); renderStock(); }; });
     $('matChips').innerHTML = [['', 'All materials']].concat(Object.keys(MATERIALS).map(function (k) { return [k, MATERIALS[k]]; }), [['NONE', 'No material yet']]).map(function (x) { return '<button class="chip' + (stockMat === x[0] ? ' on' : '') + '" data-mt="' + x[0] + '">' + x[1] + '</button>'; }).join('');
-    qsa('#matChips .chip').forEach(function (c) { c.onclick = function () { stockMat = c.dataset.mt; renderStock(); }; });
+    qsa('#matChips .chip').forEach(function (c) { c.onclick = function () { stockMat = c.dataset.mt; saveFilters(); renderStock(); }; });
     var q = $('stockSearch').value.trim().toLowerCase(), low = $('lowOnly').checked, stocked = $('stockedOnly').checked;
     var rows = partRows().filter(function (r) {
       if (stockModel && !fitsModel(r.p, stockModel)) return false;
@@ -5028,7 +5043,7 @@
   };
 
   ['stockSearch'].forEach(function (id) { $(id).addEventListener('input', renderStock); });
-  ['lowOnly', 'stockedOnly'].forEach(function (id) { $(id).addEventListener('change', renderStock); });
+  ['lowOnly', 'stockedOnly'].forEach(function (id) { $(id).addEventListener('change', function () { saveFilters(); renderStock(); }); });
 
   function partDetail(sku) {
     var p = P[sku]; if (!p) return;

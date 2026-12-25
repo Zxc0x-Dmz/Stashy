@@ -1836,3 +1836,13 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .uvb-wide { display: block; width: 100%; margin-top: 14px; }
 .uvb-scan { flex: none; align-self: center; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .uvb .uvb-outer, .uvb-inner, .uvb .uvb-t { transition: none; } }
+
+/* Part cards: a soft blue glow around the card under the mouse (replaces the hard ring), with a small lift.
+   The spotlight and the photo tilt use other parts of the card (::before/::after and the photo), so they are untouched. Mouse only. */
+@media (hover: hover) and (pointer: fine) {
+  #partGrid .pc { transition: box-shadow .28s ease, transform .28s ease; }
+  #partGrid .pc:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(11, 99, 206, .55), 0 10px 26px -8px rgba(11, 99, 206, .5), 0 0 20px rgba(11, 99, 206, .16); }
+  html.dark #partGrid .pc:hover { box-shadow: 0 0 0 1px rgba(110, 175, 255, .6), 0 10px 26px -8px rgba(77, 158, 255, .5), 0 0 20px rgba(77, 158, 255, .2); }
+  #partGrid .pc:active { transform: scale(.98); }
+}
+@media (prefers-reduced-motion: reduce) { #partGrid .pc { transition: none; } #partGrid .pc:hover { transform: none; } }

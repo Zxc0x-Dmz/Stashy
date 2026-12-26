@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.81 (2026-12-25)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.82 (2026-12-26)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -5433,6 +5433,8 @@
       (tote ? '<div><div class="tmeta">EXACT QUANTITY</div><div class="tq">____</div></div><div class="sealbox">Seal broken on ____/____/______ by __________</div>' : '') + '</div></div></div>';
   }
   var lbRack = '';   // "Rack + parts": the rack whose box labels are printed together
+  var lbType = localStorage.getItem('inv.lbType') || '';   // "Rack + parts" filter: '' all, 'BIN' blue bins only, 'TOTE' white boxes only
+  function lbTypeOk(b) { return !lbType || (b.type === 'TOTE' ? 'TOTE' : 'BIN') === lbType; }
   function rkboxPool() {
     var m = mapData(); if (!lbRack || !rackOn(m, lbRack)) { var lr = localStorage.getItem('inv.lastRack'); lbRack = lr && rackOn(m, lr) ? lr : (m.racks[0] || {}).id || ''; }
     var occ = rackOcc(lbRack), out = [];
@@ -5441,7 +5443,7 @@
   }
   function labelPool() {
     var q = $('labelSearch').value.trim().toLowerCase();
-    if (lbMode === 'RKBOX') { var rp = rkboxPool(); return rp.filter(function (b) { return b.type !== 'TOTE'; }).concat(rp.filter(function (b) { return b.type === 'TOTE'; })); }
+    if (lbMode === 'RKBOX') { var rp = rkboxPool().filter(lbTypeOk); return rp.filter(function (b) { return b.type !== 'TOTE'; }).concat(rp.filter(function (b) { return b.type === 'TOTE'; })); }
     if (lbMode === 'RACK') {   // by the rack NUMBER people see (printed on the sign); racks on the map first, in order 1, 2, 3 …
       var mm = mapData(), on = racksSorted(mm).map(function (r) { return { loc: r.id, no: String(rackNo(r)) }; });
       var off = RACKS.filter(function (x) { return !rackOn(mm, x.loc); }).map(function (x) { return { loc: x.loc, no: x.loc, off: true }; });
@@ -5485,13 +5487,15 @@
     $('lbRackPick').innerHTML = rkb ? (function () {
       var m = mapData(), racks = m.racks.slice().sort(rackCmp);
       labelPool();   // picks the rack
-      return '<label class="lbl">Rack · all its box labels on one print</label><div class="rsrow">' + racks.map(function (x) { return '<button type="button" class="rs' + (x.id === lbRack ? ' on' : '') + '" data-lbr="' + esc(x.id) + '" style="border-color:' + mkCol(rackModelOf(x)) + '">' + esc(rackNo(x)) + '</button>'; }).join('') + '</div>';
+      return '<label class="lbl">Rack · all its box labels on one print</label><div class="rsrow">' + racks.map(function (x) { return '<button type="button" class="rs' + (x.id === lbRack ? ' on' : '') + '" data-lbr="' + esc(x.id) + '" style="border-color:' + mkCol(rackModelOf(x)) + '">' + esc(rackNo(x)) + '</button>'; }).join('') + '</div>' +
+        '<label class="lbl">Show</label><div class="rsrow">' + [['', 'All'], ['BIN', '🟦 Blue bins only'], ['TOTE', '⬜ White boxes only']].map(function (o) { return '<button type="button" class="rs' + (o[0] === lbType ? ' on' : '') + '" data-lbt="' + o[0] + '" style="width:auto;padding:0 12px">' + o[1] + '</button>'; }).join('') + '</div>';
     })() : '';
+    qsa('#lbRackPick [data-lbt]').forEach(function (b) { b.onclick = function () { lbType = b.dataset.lbt; localStorage.setItem('inv.lbType', lbType); renderLabels(); }; });
     // nothing is ticked for you, and ticks stay when you switch racks: tick 1 on R01, 2 on R05 ... and print them together
     qsa('#lbRackPick [data-lbr]').forEach(function (b) { b.onclick = function () { lbRack = b.dataset.lbr; renderLabels(); }; });
     var lbRow = document.querySelector('#lbRackPick .rsrow'), lbOn = lbRow && lbRow.querySelector('.rs.on');   // keep the chosen rack in view (the row is rebuilt on every tap)
     if (lbOn) lbRow.scrollLeft += lbOn.getBoundingClientRect().left - lbRow.getBoundingClientRect().left - (lbRow.clientWidth - lbOn.offsetWidth) / 2;
-    if (rkb) { var tk = Object.keys(lbSel).filter(function (k) { return lbSel[k] && BOXES[k]; }), here = rkboxPool().map(function (x) { return x.loc; }), other = tk.filter(function (k) { return here.indexOf(k) < 0; });
+    if (rkb) { var tk = Object.keys(lbSel).filter(function (k) { return lbSel[k] && BOXES[k] && (!lbType || kindOf(k) === lbType); }), here = rkboxPool().filter(lbTypeOk).map(function (x) { return x.loc; }), other = tk.filter(function (k) { return here.indexOf(k) < 0; });
       if (other.length) $('lbRackPick').insertAdjacentHTML('beforeend', '<p class="hint">☑ Also ticked on other racks: <b class="mono">' + other.map(esc).join(', ') + '</b> <button type="button" class="pvbtn" id="lbClrAll">Untick all</button></p>');
       if ($('lbClrAll')) $('lbClrAll').onclick = function () { lbSel = {}; renderLabels(); }; }
     $('labelNewTxt').textContent = lbMode === 'PART' ? 'Only parts in stock' : 'Only labels not printed yet';
@@ -5576,9 +5580,10 @@
         '<button type="button" class="pvbtn" data-pv="' + esc(b.loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> Preview</button><button type="button" class="pvbtn" data-wh="' + esc(b.loc) + '"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Where</button>' +
         (b.rows.some(function (r) { return !r.label_printed; }) ? '<span class="pill err">Not printed yet</span>' : '<span class="pill done">Printed ' + esc(b.rows[0].label_printed) + ' · reprint</span>') + '</label>';
       })();
-    }).join('') : lbMode === 'RKBOX' ? '<p class="hint empty">No boxes on this rack yet.</p>' : '<p class="hint">' + ($('labelNew').checked ? 'All ' + (lbMode === 'BIN' ? 'blue bin' : 'white box') + ' labels are printed. Untick "Only labels not printed yet" to print one again.' : 'No ' + (lbMode === 'BIN' ? 'blue bins' : 'white boxes') + ' set up yet. They appear here after Add stock.') + '</p>';
-    qsa('[data-lb]', $('labelList')).forEach(function (c) { c.onchange = function () { lbSel[c.dataset.lb] = c.checked; $('labelPrint').textContent = 'Print selected labels (' + Object.keys(lbSel).filter(function (k) { return lbSel[k]; }).length + ')'; }; });
-    $('labelPrint').textContent = 'Print selected labels (' + n + ')';
+    }).join('') : lbMode === 'RKBOX' ? '<p class="hint empty">' + (lbType ? 'No ' + (lbType === 'TOTE' ? 'white boxes' : 'blue bins') + ' on this rack. Tap "All" to see every box.' : 'No boxes on this rack yet.') + '</p>' : '<p class="hint">' + ($('labelNew').checked ? 'All ' + (lbMode === 'BIN' ? 'blue bin' : 'white box') + ' labels are printed. Untick "Only labels not printed yet" to print one again.' : 'No ' + (lbMode === 'BIN' ? 'blue bins' : 'white boxes') + ' set up yet. They appear here after Add stock.') + '</p>';
+    var cnt = function () { return lbMode === 'RKBOX' ? selectedForPrint().length : Object.keys(lbSel).filter(function (k) { return lbSel[k]; }).length; };   // Rack + parts counts only the box type shown
+    qsa('[data-lb]', $('labelList')).forEach(function (c) { c.onchange = function () { lbSel[c.dataset.lb] = c.checked; $('labelPrint').textContent = 'Print selected labels (' + cnt() + ')'; }; });
+    $('labelPrint').textContent = 'Print selected labels (' + cnt() + ')';
     qsa('#labelList [data-lbg], #labelList [data-lbg0]').forEach(function (bt) { bt.onclick = function (e) {
       e.preventDefault(); var t = bt.dataset.lbg || bt.dataset.lbg0, on = !!bt.dataset.lbg;
       pool.forEach(function (x) { if ((x.type === 'TOTE' ? 'TOTE' : 'BIN') === t) lbSel[x.loc] = on; }); renderLabels();
@@ -5764,7 +5769,7 @@
     if (lbMode === 'RACK') { var out = []; RACKS.filter(function (r) { return lbSel[r.loc]; }).forEach(function (r) { for (var i = 0; i < rackCopies(r.loc); i++) out.push(r); }); return out; }
     if (lbMode === 'PART') return snap.parts.filter(function (p) { return lbSel[p.sku]; }).map(function (p) { return { loc: p.sku, part: p }; });
     if (lbMode === 'CARTON') { var cs = []; labelPool().filter(function (c) { return lbSel[c.loc]; }).forEach(function (c) { cartonBoxes(c).forEach(function (x) { cs.push(x); }); }); return cs; }
-    if (lbMode === 'RKBOX') return Object.keys(lbSel).filter(function (k) { return lbSel[k] && BOXES[k]; }).map(function (k) { return labelBox(k); }).filter(Boolean);   // from every rack
+    if (lbMode === 'RKBOX') return Object.keys(lbSel).filter(function (k) { return lbSel[k] && BOXES[k]; }).map(function (k) { return labelBox(k); }).filter(Boolean).filter(lbTypeOk);   // from every rack; only the box type shown
     return labelPool().filter(function (b) { return lbSel[b.loc]; });
   }
 

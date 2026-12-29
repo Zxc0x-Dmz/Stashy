@@ -1982,3 +1982,37 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 /* Wide screens: the tab bar lines up with the page below it instead of stretching across the whole monitor */
 @media (min-width: 1101px) { .tabs { padding-inline: max(8px, calc((100% - 1100px) / 2)); } }
 @media (min-width: 1600px) { .tabs { padding-inline: max(8px, calc((100% - 1400px) / 2)); } }
+
+/* 🛒 Basket: the bar that stays in reach while you collect, and the basket window */
+.basketbar { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 25; width: min(520px, calc(100vw - 24px)); min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border: 0; border-radius: 16px; background: var(--accent); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.basketbar[hidden] { display: none; }
+.basketbar span { font-size: 22px; } .basketbar b { flex: 1; text-align: left; }
+.basketbar em { font-style: normal; font-weight: 700; background: #fff; color: #0b4ea3; border-radius: 10px; padding: 9px 12px; }
+body.hasbasket main { padding-bottom: 100px; }
+body.hasbasket .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+body.hasbasket .installbar { display: none; }
+body.hasbasket #picPill { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 700px) {
+  .basketbar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body.hasbasket main { padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.hasbasket .toast { bottom: calc(138px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.hasbasket #picPill { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+}
+.pd .bigacts .bkadd { background: var(--blue-bg); color: var(--blue-ink); border: 2px solid var(--blue-bd); }
+.pd .bigacts #doAdd { grid-column: 1 / -1; }
+.bklist { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.bkrow { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px; }
+.bkrow.stop { border: 2px solid var(--bad); }
+.bkrow .pc-ph { width: 56px; height: 48px; aspect-ratio: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bkt b { display: block; line-height: 1.25; overflow-wrap: anywhere; } .bkt small { color: var(--mute); }
+.bkdel { width: 44px; height: 44px; border: 0; border-radius: var(--r-md); background: none; color: var(--red-ink); }
+.bkrow select { grid-column: 1 / 3; min-width: 0; width: 100%; min-height: 46px; }
+.bkq { display: flex; gap: 4px; }
+.bkq button { width: 44px; height: 46px; border: 0; border-radius: var(--r-md); background: var(--soft2); color: var(--ink); font-size: var(--fs-xl); font-weight: 700; }
+.bkq button:disabled { opacity: .4; }
+.bkq input { width: 52px; height: 46px; padding: 0; text-align: center; font-size: var(--fs-lg); font-weight: 700; }
+.bkmsg { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--amber-ink); } .bkmsg.bad { color: var(--red-ink); }
+.bkrow, .bkq { max-width: 100%; }
+.bkgo { width: 100%; margin-top: 14px; min-height: 58px; }
+@media (max-width: 430px) { .bkrow select { grid-column: 1 / -1; } .bkrow .bkq { grid-column: 1 / -1; } .bkq input { flex: 1; } .bkq button { width: 64px; } }
+body:has(#tab-map.on #mapEdit:not([style*="none"])) .basketbar { display: none; }

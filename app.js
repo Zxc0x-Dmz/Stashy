@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.82 (2026-12-26)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.83 (2026-12-29)';   // shown on the sign-in and Setup screens
   (function () { var tv = document.getElementById('topVer'); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; })();   // version in the top bar
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -159,6 +159,21 @@
       }
     } catch (e) {}
     if (navigator.vibrate) try { navigator.vibrate(ok === false ? [90, 60, 90] : 70); } catch (e) {}
+  }
+
+  /** Stock went out: one soft falling "bloop", so nobody mistakes it for the scan beep or the error buzz. */
+  function outSound() {
+    if (prefs.sound !== false) try {
+      var a = audio();
+      if (a) {
+        var t = a.currentTime + 0.01, o = a.createOscillator(), g = a.createGain();
+        o.type = 'triangle'; o.connect(g); g.connect(a.destination);
+        o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.22);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        o.start(t); o.stop(t + 0.3);
+      }
+    } catch (e) {}
+    if (navigator.vibrate) try { navigator.vibrate(50); } catch (e) {}
   }
 
   /* ---------------- config & transport ---------------- */
@@ -650,6 +665,7 @@
   function renderAll() {
     setStatus();
     renderCountAlert();
+    renderBasketBar();
     if (current === 'take') renderTake();
     if (current === 'restock') renderRestock();
     if (current === 'stock') renderStock();
@@ -2539,9 +2555,10 @@
       '<div class="pd-mat"><small>Material</small><b>' + (matName(p) ? esc(MATERIALS[p.material]) : '—') + '</b>' + (isSup() && matName(p) ? ' <button type="button" class="pvbtn" id="matChange">' + (sel.matOpen ? 'Hide options' : 'Change') + '</button>' : '') + (isSup() && (sel.matOpen || !matName(p)) ? '<span class="matchips">' + Object.keys(MATERIALS).map(function (k) { return '<button type="button" class="chip' + (p.material === k ? ' on' : '') + '" data-mat="' + k + '">' + MATERIALS[k] + '</button>'; }).join('') + '</span>' : '') + '</div></div>' +
       (p.notes && !/^Catalogue code /.test(p.notes) ? '<p class="hint">' + esc(p.notes.replace(/ · Catalogue code \S+$/, '')) + '</p>' : '');
     if (!mode) {
+      var inBk = basket().items.reduce(function (a, x) { return a + (x.sku === p.sku ? x.qty : 0); }, 0);
       h += (st.locs.length ? '<label class="lbl">Where it is</label>' + boxChips(st) : '') +
         (st.locs.length ? '<div class="wayrow"><button type="button" class="photobtn wayBtn" id="doWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button><button type="button" class="photobtn" id="doPlace"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Box place</button>' + (sel.box && !isCarton_(sel.box) ? '<button type="button" class="photobtn" id="doKind">⇄ ' + (kindOf(sel.box) === 'TOTE' ? 'Make it a blue bin' : 'Make it a white box') + '</button>' : '') + '</div>' : '') +
-        '<div class="bigacts"><button type="button" class="big go" id="doOut">− Take out</button><button type="button" class="big ok" id="doAdd">+ Add stock</button></div>' +
+        '<div class="bigacts"><button type="button" class="big go" id="doOut">− Take out</button><button type="button" class="big bkadd" id="doBasket">🛒 Add to basket' + (inBk ? ' <small>(' + inBk + ' in it)</small>' : '') + '</button><button type="button" class="big ok" id="doAdd">+ Add stock</button></div>' +
         '<button type="button" class="big auhbtn" id="doAuh"><svg class="ic" aria-hidden="true"><use href="#i-auh"/></svg> Add to Abu Dhabi warehouse' + (function () { var a = (BY[p.sku] || []).filter(function (l) { return isCarton_(l.loc) && siteOf(l.loc).site === 'AUH'; }).reduce(function (x, l) { return x + num(l.qty); }, 0); return a ? ' <small>(' + a + ' there now)</small>' : ''; })() + '</button>' +
         '<details class="more"><summary>More</summary><div class="moreacts"><button type="button" data-mode="RETURN">↩ Return</button><button type="button" data-mode="SCRAP">✕ Damaged</button><button type="button" data-mode="MOVE">⇄ Move to another box</button>' + '<span id="lockSlot" style="display:contents">' + lockBtn(p) + '</span>' + (isSup() ? '<button type="button" id="doRemove" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity (mistake)</button><button type="button" id="doDelItem" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete item from this box</button><button type="button" id="doDelBox" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button><button type="button" id="doEditPart"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit name / SKU</button><button type="button" id="doDelPart" class="rmv"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete part from system</button>' : '') + '</div></details>';
     } else {
@@ -2625,6 +2642,7 @@
         if (!st.locs.some(function (l) { return num(l.qty) > 0; }) && !st.locs.length) return toast('No stock of this part yet. Use Add stock first.', 'bad');
         sel.mode = 'OUT'; renderPart();
       };
+      $('doBasket').onclick = function () { addToBasket(p.sku, sel.box); };
       if ($('doWay')) $('doWay').onclick = function () { var sku = p.sku, box = sel.box; closeModal(); sel = null; showWay(sku, box); };
       if ($('doKind')) $('doKind').onclick = function () { askChangeKind(sel.box); };
       if ($('doPlace')) $('doPlace').onclick = function () {
@@ -2741,6 +2759,103 @@
     $('mixNo').onclick = function () { d.remove(); onNo(); };
   }
   var mixToNew = function () {};
+  function binLow(l) { return !!l && l.type === 'BIN' && num(l.min) > 0 && num(l.qty) <= num(l.min); }
+
+  /* ---------------- 🛒 BASKET: collect several parts while walking around, then take them all out at once ----------------
+   * Nothing leaves the stock until "Take out all".  Then every line is a normal take-out (same record, same rules, works offline).
+   * Kept on this phone for each person and location: {items: [{sku, loc, qty}], veh}. */
+  var bk = null;
+  window.addEventListener('storage', function (e) { if (/\.basket\./.test(e.key || '')) { bk = null; renderBasketBar(); if ($('bkGo')) openBasket(); } });   // the app is open twice on this device
+  function basket() {
+    var key = 'inv.basket.' + mode() + '.' + SITE + '.' + (cfg.user || '');
+    if (!bk || bk.key !== key) { var b = load(key, null) || {}; bk = { key: key, items: b.items || [], veh: b.veh || '' }; }
+    return bk;
+  }
+  function saveBasket() { save(bk.key, { items: bk.items, veh: bk.veh }); renderBasketBar(); }
+  function basketPcs() { return basket().items.reduce(function (a, x) { return a + x.qty; }, 0); }
+  function partsN(n) { return n + ' part' + (n === 1 ? '' : 's'); }
+  function takeable(l) { return l.type === 'BIN' || num(l.qty) > 0; }   // the boxes the Take out form offers
+  function addToBasket(sku, box) {
+    var l = box && lk(box, sku);
+    if (!signedIn()) return showSignIn();
+    if (!l || !takeable(l)) { toast(l ? 'Box ' + box + ' is empty. Tap another box.' : 'No stock of this part yet.', 'bad'); return; }
+    if (isLocked(l)) { toast(l.loc + ' is locked with tiger tape. Ask a supervisor to unlock it.', 'bad'); return; }
+    var b = basket(), x = b.items.filter(function (i) { return i.sku === sku && i.loc === l.loc; })[0];
+    if (x) x.qty++; else b.items.push({ sku: sku, loc: l.loc, qty: 1 });
+    saveBasket(); closeModal(); sel = null;
+    toast('🛒 ' + P[sku].name + ' is in the basket' + (x ? ' (' + x.qty + ')' : ''), 'good');
+  }
+  function renderBasketBar() {
+    var n = signedIn() ? basket().items.length : 0, show = n > 0 && ['take', 'boxes', 'map', 'racks', 'stock', 'used'].indexOf(current) >= 0;
+    $('basketBar').hidden = !show; document.body.classList.toggle('hasbasket', show);
+    if (show) $('basketTxt').textContent = partsN(n) + ' · ' + basketPcs() + ' pcs';
+  }
+  $('basketBar').onclick = function () { openBasket(); };
+  /** What stops a line from being taken out ('' = fine).  Checked again on Take out all: the stock may have changed since. */
+  function basketStop(x) {
+    var l = P[x.sku] && lk(x.loc, x.sku);
+    return !P[x.sku] ? 'This part was deleted. Remove it.' : !l ? 'No longer in ' + x.loc + '. Pick another box or remove it.' : isLocked(l) ? x.loc + ' is locked with tiger tape. Pick another box or remove it.' : '';
+  }
+  function basketShort(x) { var l = lk(x.loc, x.sku); return !!l && x.qty > num(l.qty); }
+  function openBasket() {
+    var b = basket();
+    if (!b.items.length) { closeModal(); return; }
+    modal('<h3 class="formtitle">🛒 Basket</h3><p class="hint">Still in stock until you tap Take out all.</p><div class="bklist">' + b.items.map(function (x, i) {
+      var p = P[x.sku] || { name: x.sku, model: '' }, stop = basketStop(x);
+      var boxes = P[x.sku] ? stockOf(x.sku).locs.filter(function (l) { return l.loc === x.loc || (takeable(l) && !isLocked(l)); }) : [];
+      var here = boxes.some(function (l) { return l.loc === x.loc; });
+      return '<div class="bkrow' + (stop ? ' stop' : '') + '"><span class="pc-ph' + (p.photo_id ? '" data-photo="' + esc(p.photo_id) + '"' : ' none"') + '></span>' +
+        '<div class="bkt"><b>' + esc(p.name) + '</b><small><i class="dot sw-' + esc(p.model) + '"></i> ' + esc(MODEL_TAG[p.model] || p.model) + ' · <span class="mono">' + esc(codeOf(p)) + '</span></small></div>' +
+        '<button type="button" class="bkdel" data-bkdel="' + i + '" aria-label="Remove ' + esc(p.name) + '">' + ic('trash') + '</button>' +
+        '<select data-bkbox="' + i + '" aria-label="Box for ' + esc(p.name) + '">' + (here ? '' : '<option value="" selected disabled>Pick a box…</option>') +
+          boxes.map(function (l) { return '<option value="' + esc(l.loc) + '"' + (l.loc === x.loc ? ' selected' : '') + '>' + (isLocked(l) ? '🔒 ' : '') + esc(l.loc) + ' · ' + num(l.qty) + ' pcs</option>'; }).join('') + '</select>' +
+        '<div class="bkq"><button type="button" data-bkm="' + i + '" aria-label="One less"' + (x.qty < 2 ? ' disabled' : '') + '>−</button><input type="number" inputmode="numeric" min="1" data-bkq="' + i + '" value="' + x.qty + '" aria-label="How many ' + esc(p.name) + '"><button type="button" data-bkp="' + i + '" aria-label="One more">+</button></div>' +
+        (stop ? '<p class="bkmsg bad">⚠ ' + esc(stop) + '</p>' : basketShort(x) ? '<p class="bkmsg">⚠ The app shows only ' + num(lk(x.loc, x.sku).qty) + ' in ' + esc(x.loc) + '.</p>' : '') + '</div>';
+    }).join('') + '</div>' + vehField(false) +
+      '<button type="button" class="big go bkgo" data-x="stay" id="bkGo">− Take out all (' + basketPcs() + ' pcs)</button>' +
+      '<div class="btns"><button type="button" class="big" data-x="stay" id="bkEmpty">Empty basket</button><button type="button" class="big" data-x="close">+ Add more</button></div>' +
+      '<p class="hint">Logged under your name: ' + esc(cfg.user || '-') + '</p>', null, true);
+    $('vehInput').value = b.veh;
+    $('vehInput').oninput = function () { b.veh = this.value; saveBasket(); };
+    $('vehInput').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); b.veh = this.value = vehicleFrom(this.value); saveBasket(); } };
+    var on = function (attr, ev, fn) { qsa('#modalBody [data-' + attr + ']').forEach(function (el) { el[ev] = function () { fn(num(el.getAttribute('data-' + attr)), el); saveBasket(); openBasket(); }; }); };
+    on('bkm', 'onclick', function (i) { b.items[i].qty = Math.max(1, b.items[i].qty - 1); });
+    on('bkp', 'onclick', function (i) { b.items[i].qty++; });
+    on('bkq', 'onchange', function (i, el) { b.items[i].qty = Math.max(1, Math.round(num(el.value))); });
+    on('bkdel', 'onclick', function (i) { b.items.splice(i, 1); });
+    on('bkbox', 'onchange', function (i, el) {
+      var x = b.items[i], same = b.items.filter(function (y) { return y !== x && y.sku === x.sku && y.loc === el.value; })[0];
+      if (same) { same.qty += x.qty; b.items.splice(i, 1); } else x.loc = el.value;   // the same part and box is always one line
+    });
+    qsa('#modalBody [data-cam]').forEach(function (c) { c.onclick = function () { openCam(c.dataset.cam); }; });
+    $('bkEmpty').onclick = function () { ask('Empty the basket? Nothing is taken out of the stock.', 'Empty it', function () { b.items = []; b.veh = ''; saveBasket(); closeModal(); }, true); };
+    $('bkGo').onclick = takeBasket;
+  }
+  function takeBasket() {
+    if (!signedIn()) return showSignIn();
+    var b = basket(), items = b.items;
+    if (!items.length) return;
+    if (items.some(basketStop)) { openBasket(); beep(false); return toast('Nothing taken yet. Fix the red line first.', 'bad'); }   // all or nothing
+    var short = items.filter(basketShort);
+    var go = function () {
+      if (basket().items !== items || !items.length || items.some(basketStop)) return openBasket();   // changed while the question was open
+      var veh = vehicleFrom(b.veh), pcs = basketPcs();
+      b.items = []; b.veh = ''; saveBasket();   // emptied first, so a second tap can never take the parts twice
+      items.forEach(function (x) {
+        var item = { id: uid(), type: 'OUT', loc: x.loc, sku: x.sku, qty: x.qty, vehicle: veh, note: '', device: cfg.device };
+        if (short.indexOf(x) >= 0) item.force = true;   // the person said they really took them: the box goes on the recount list
+        enqueue('move', item, '−' + x.qty + ' ' + P[x.sku].name);
+      });
+      closeModal(); outSound();
+      doneBanner('✅ ' + partsN(items.length) + ' taken out · ' + pcs + ' pcs', items.map(function (x) { return x.qty + ' × ' + P[x.sku].name; }).join(', ') + (veh ? ' · ' + veh : ''));
+      var low = items.map(function (x) { return lk(x.loc, x.sku); }).filter(binLow);
+      if (low.length) setTimeout(function () { toast('Low stock in ' + low.map(function (l) { return l.loc + ' (' + num(l.qty) + ' left)'; }).join(', '), 'bad'); }, 3600);
+    };
+    if (!short.length) return go();
+    beep(false);
+    ask('The app shows fewer than you took: ' + short.map(function (x) { return P[x.sku].name + ', ' + x.loc + ' has ' + num(lk(x.loc, x.sku).qty) + ', you took ' + x.qty; }).join('; ') + '. If you really have them, say yes and the box goes on the recount list.', 'Yes, I took them', go, true);
+  }
+
   function submitPart() {
     var p = P[sel.sku], mode = sel.mode, qty = Math.round(num($('fQty').value));
     if (!signedIn()) return showSignIn();
@@ -2774,10 +2889,11 @@
       var veh = $('vehInput') ? vehicleFrom($('vehInput').value) : '';
       item = { id: uid(), type: mode, loc: box, sku: p.sku, qty: qty, vehicle: veh, note: $('noteInput') ? $('noteInput').value.trim() : '', device: cfg.device };
       var verb = { OUT: '−', RETURN: '+', SCRAP: '✕ −' }[mode];
-      enqueue('move', item, verb + qty + ' ' + p.name);
+      if (!enqueue('move', item, verb + qty + ' ' + p.name)) return;   // locked box: nothing was taken, the reason is on screen
+      if (mode !== 'RETURN') outSound();
       toast(verb + qty + ' ' + p.name + ' · ' + box + ' now ' + num(lk(box, p.sku).qty), 'good');
       var nowLoc = lk(box, p.sku);
-      if (nowLoc.type === 'BIN' && num(nowLoc.min) > 0 && num(nowLoc.qty) <= num(nowLoc.min) && mode !== 'RETURN') {
+      if (binLow(nowLoc) && mode !== 'RETURN') {
         var totes = (BY[p.sku] || []).filter(function (l) { return l.type === 'TOTE' && num(l.qty) > 0; });
         setTimeout(function () { toast('Low stock in blue bin ' + box + ' (' + num(nowLoc.qty) + ' left). ' + (totes.length ? 'Refill it from white box ' + totes[0].loc + ' (More → Move).' : 'Reorder.'), 'bad'); }, 1800);
       }

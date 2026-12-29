@@ -1869,7 +1869,7 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .topback { font-size: 20px; line-height: 1; }
 .topback .tb-l { font-size: 15px; }
 @media (max-width: 430px) { .topback .tb-l { display: none; } .topback { padding: 0; width: 38px; } }
-@media (max-width: 360px) { #topVer { display: none; } }   /* the version is also on Setup and the sign-in screen */
+@media (max-width: 360px) { #topVer { display: block; margin: 1px 0 0 34px; line-height: 1.1; } }   /* smallest phones: the version sits under the name, never hidden */
 .countHead select { max-width: 100%; }
 @media (max-width: 340px) { .seg { flex-wrap: wrap; } .seg button { flex: 1 1 auto; } }   /* very narrow screens (folded foldables): toggle buttons wrap instead of running off the edge */
 /* Short screens (phone turned sideways): the window leaves room above it for the Back pill */

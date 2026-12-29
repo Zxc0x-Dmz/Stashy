@@ -731,7 +731,7 @@ button:focus-visible { outline: 3px solid var(--blue-bd); outline-offset: 2px; }
 
 .whbig { font-size: var(--fs-lg); font-weight: 700; text-align: center; background: var(--amber-bg); border: 2px solid #ffd400; border-radius: var(--r-md); padding: 10px; margin: 6px 0; }
 .whbig b { font-size: var(--fs-xl); }
-.whrack svg { width: 100%; height: auto; }
+.whrack svg:not(.ic) { width: 100%; height: auto; }
 
 /* 3D walk (walk3d.js): full screen over the app */
 .big.walk3d { background: var(--blue); color: #fff; }
@@ -862,7 +862,7 @@ html.dark .labelbar span { color: #8fbfff; }
 .rkmv small { font-size: var(--fs-xs); font-weight: 700; }
 .rkpic { padding: 6px 14px 4px; border-top: 1px solid var(--line); }
 .rkpic h4 { margin: 4px 0; font-size: var(--fs-md); }
-.rkpic svg { width: 100%; max-width: 560px; height: auto; display: block; cursor: pointer; }
+.rkpic svg:not(.ic) { width: 100%; max-width: 560px; height: auto; display: block; cursor: pointer; }
 
 /* Shipments: cartons kept aside (workshop) or at the Abu Dhabi warehouse */
 .kc i { background: var(--amber-bd); border: 1.5px solid var(--amber-ink); }
@@ -1254,8 +1254,8 @@ html.dark .mixask { background: #33290f; color: #f3d48a; border-color: #8a6a1a; 
 @media (max-width: 520px) { .mixbtns { grid-template-columns: 1fr; } }
 
 /* Racks: boxes move only in edit mode */
-.rkpic svg { touch-action: pan-y pinch-zoom; }
-.rkpic.editing svg { touch-action: none; cursor: grab; outline: 3px dashed var(--blue); outline-offset: 4px; border-radius: var(--r-sm); }
+.rkpic svg:not(.ic) { touch-action: pan-y pinch-zoom; }
+.rkpic.editing svg:not(.ic) { touch-action: none; cursor: grab; outline: 3px dashed var(--blue); outline-offset: 4px; border-radius: var(--r-sm); }
 .rkedbtn.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 .rkedbar { margin: 8px 0; padding: 8px 10px; border-radius: var(--r-md); background: var(--blue-bg); color: var(--blue-ink); font-size: var(--fs-sm); }
 html.dark .rkedbar { background: #16304f; color: #a9cfff; }
@@ -2048,3 +2048,6 @@ input.scan::placeholder { font: 400 15px system-ui, -apple-system, "Segoe UI", R
 @media (max-width: 340px) { body.sup .tabs button { flex: 1 1 auto; letter-spacing: -.2px; } .kindbtn { padding-inline: 6px; } }
 @media (max-width: 430px) { .pd .pd-facts > div { padding-inline: 9px; } .pd .pd-facts b.mono { font-size: 12.5px; letter-spacing: -.3px; } }   /* a 10-digit HS code stays on one line */
 @media (max-width: 600px) { main #repSum .tablewrap { overflow-x: auto; } }
+.forTouch { display: none; }
+@media (pointer: coarse) { .forMouse { display: none; } .forTouch { display: inline; } }
+@media (pointer: fine) { body.sup svg.rkdrag:not(.ic) { cursor: grab; } }

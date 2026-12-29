@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.89 (2026-12-29)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.90 (2026-12-29)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -3171,6 +3171,7 @@
     setTimeout(function () { window.print(); }, 300);
   };
   function renderRacks() {
+    if (rackBusy) return;   // a box is being dragged: a background refresh must not replace the picture under the finger
     var m = mapData(), q = $('rkSearch').value.trim().toLowerCase(), words = q ? q.split(/\s+/) : [];
     var byRack = {}, noPlace = [];
     Object.keys(BOXES).forEach(function (k) {
@@ -3205,7 +3206,7 @@
       var open = rkOpen[r.id] || (words.length > 0);
       return '<details class="rkcard" data-rk="' + esc(r.id) + '" style="border-left-color:' + mkCol(rackModelOf(r)) + '"' + (open ? ' open' : '') + '><summary><span class="rkn">' + esc(rackNo(r)) + '</span>' +
         '<span class="rkm"><b>' + esc(r.name || (MAP_TAG[rackModelOf(r)] || mkTag(rackModelOf(r)) || 'Rack')) + '</b><br>' + L.length + ' shelves · ' + Object.keys(parts).length + ' different parts<span class="rkbar" title="' + boxes.length + ' of ' + cap + ' places used"><i style="width:' + Math.min(100, Math.round(boxes.length / Math.max(1, cap) * 100)) + '%;background:' + mkCol(rackModelOf(r)) + '"></i></span></span>' +
-        '<span class="rkst"><b>' + boxes.length + '</b>box' + (boxes.length === 1 ? '' : 'es') + ' of ' + cap + '<br>' + pcs + ' pcs</span></summary>' + (open ? '<div class="rkpic' + (rkEdit[r.id] ? ' editing' : '') + '" data-rkp="' + esc(r.id) + '"><h4>' + '<button type="button" class="pvbtn rkedbtn' + (rkEdit[r.id] ? ' on' : '') + '" style="float:right;margin-right:6px" data-rked="' + esc(r.id) + '">' + (rkEdit[r.id] ? '✅ Done editing' : '✏ Edit boxes') + '</button>' + (isSup() ? '<button type="button" class="pvbtn" style="float:right" data-rke="' + esc(r.id) + '"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit shelves</button><button type="button" class="pvbtn" style="float:right;margin-right:6px" data-rksw="' + esc(r.id) + '">⇄ Swap all boxes with…</button>' + (boxes.length ? '<button type="button" class="pvbtn" style="float:right;margin-right:6px;color:var(--red-ink)" data-rkclr="' + esc(r.id) + '">🧹 Clear rack</button>' : '') : '') + 'Rack ' + esc(rackNo(r)) + ' from the front' + (MAP_TAG[rackModelOf(r)] ? ' · ' + esc(MAP_TAG[rackModelOf(r)]) : '') + '</h4>' + rackSvg(r, null, '', rackOcc(r.id)) + '<div class="rkinfo"></div>' + (rkEdit[r.id] ? '<p class="rkedbar">✏ <b>Editing rack ' + esc(rackNo(r)) + '</b> · drag a box onto another spot to swap them · <b>Ctrl</b> + click picks boxes one by one, <b>Shift</b> + click a straight line · then <b>💾 Save</b>. Tap <b>✅ Done editing</b> when finished.</p>' : '<p class="hint"><b>Tap</b> a box to see what is in it.' + (isSup() ? '<span class="forMouse"> <b>Drag</b> a box onto another box to swap them, then <b>💾 Save</b>.</span><span class="forTouch"> To move boxes, tap <b>✏ Edit boxes</b> first.</span>' : '') + '</p>') + '</div>' : '') + shelves + '</details>';
+        '<span class="rkst"><b>' + boxes.length + '</b>box' + (boxes.length === 1 ? '' : 'es') + ' of ' + cap + '<br>' + pcs + ' pcs</span></summary>' + (open ? '<div class="rkpic' + (rkEdit[r.id] ? ' editing' : '') + '" data-rkp="' + esc(r.id) + '"><h4>' + '<button type="button" class="pvbtn rkedbtn' + (rkEdit[r.id] ? ' on' : '') + '" style="float:right;margin-right:6px" data-rked="' + esc(r.id) + '">' + (rkEdit[r.id] ? '✅ Done editing' : '✏ Edit boxes') + '</button>' + (isSup() ? '<button type="button" class="pvbtn" style="float:right" data-rke="' + esc(r.id) + '"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Edit shelves</button><button type="button" class="pvbtn" style="float:right;margin-right:6px" data-rksw="' + esc(r.id) + '">⇄ Swap all boxes with…</button>' + (boxes.length ? '<button type="button" class="pvbtn" style="float:right;margin-right:6px;color:var(--red-ink)" data-rkclr="' + esc(r.id) + '">🧹 Clear rack</button>' : '') : '') + 'Rack ' + esc(rackNo(r)) + ' from the front' + (MAP_TAG[rackModelOf(r)] ? ' · ' + esc(MAP_TAG[rackModelOf(r)]) : '') + '</h4>' + rackSvg(r, null, '', rackOcc(r.id)) + '<div class="rkinfo"></div>' + (rkEdit[r.id] ? '<p class="rkedbar">✏ <b>Editing rack ' + esc(rackNo(r)) + '</b> · drag a box onto another spot to swap them · <b>Ctrl</b> + click picks boxes one by one, <b>Shift</b> + click a straight line · then <b>💾 Save</b>. Tap <b>✅ Done editing</b> when finished.</p>' : '<p class="hint"><b>Tap</b> a box to see what is in it.' + (isSup() ? '<span class="forMouse"> <b>Drag</b> a box onto another box to swap them, then <b>💾 Save</b>.</span><span class="forTouch"> <b>Hold</b> a box until it lifts, then drag it onto another box to swap them, then <b>💾 Save</b>.</span>' : '') + '</p>') + '</div>' : '') + shelves + '</details>';
     }).join('');
     var np = words.length ? noPlace.filter(match) : noPlace;
     if (np.length) html += '<details class="rkcard"' + (rkOpen.__none || words.length ? ' open' : '') + ' data-rk="__none"><summary><span class="rkn">?</span><span class="rkm"><b>Boxes with no place on a rack</b><br>Tap one to set its place</span><span class="rkst"><b>' + np.length + '</b>boxes</span></summary><div class="rkshelf">' + np.map(boxRow).join('') + '</div></details>';
@@ -6082,6 +6083,7 @@
     var cw2 = RK.iw / q.n; return { x: RK.ox + (slot - 1) * cw2, y: q.y, w: cw2, h: q.h };
   }
   var rkEdit = {};   // rack id -> true while ✏ Edit boxes is on
+  var rackBusy = false;
   function rackDrag(svg, r, opts) {
     if (!svg || !r) return;
     svg.style.touchAction = rkEdit[r.id] ? 'none' : ''; svg.classList.add('rkdrag'); svg.style.userSelect = 'none'; svg.style.webkitUserSelect = 'none';
@@ -6114,10 +6116,21 @@
     var put = function (box, place) { dragDraft[normLoc_(box)] = place; };   // kept until Save
     dragRedraw = opts.after || null;
     svg.dataset.rack = r.id; markPicked();
-    var editing = function (e) { return isSup() && (!!rkEdit[r.id] || e.pointerType === 'mouse'); };   // a mouse can always drag; a finger only in ✏ Edit boxes, otherwise a touch is a tap or a scroll
+    var editing = function (e) { return isSup() && (!!rkEdit[r.id] || e.pointerType === 'mouse'); };   // a mouse can always drag; a finger holds the box first (or ✏ Edit boxes), so a swipe still scrolls
+    var hold = 0, LIFT = 26;   // a finger covers the box, so it floats a little above it
+    svg.addEventListener('touchmove', function (e) { if (st && st.drag) e.preventDefault(); }, { passive: false });   // no scrolling while a box is held
+    svg.addEventListener('contextmenu', function (e) { if (st) e.preventDefault(); });   // long press on Android
     svg.addEventListener('pointerdown', function (e) {
-      var q = at(e), hit = rackHit(r, q.x, q.y); if (!hit) return;
-      if (!editing(e)) { st = { x: e.clientX, y: e.clientY, hit: hit, box: occAll()[hit.shelf + '/' + hit.slot] || null, view: true }; return; }
+      clearTimeout(hold); var q = at(e), hit = rackHit(r, q.x, q.y); if (!hit) return;
+      if (!editing(e)) { st = { x: e.clientX, y: e.clientY, hit: hit, box: occAll()[hit.shelf + '/' + hit.slot] || null, view: true };
+        if (st.box && isSup() && e.pointerType !== 'mouse') hold = setTimeout(function () {   // held still: the box lifts and follows the finger
+          if (!st || !st.view) return;
+          st.view = false; st.drag = true; rackBusy = true; if (navigator.vibrate) try { navigator.vibrate(30); } catch (er) { }
+          try { svg.setPointerCapture(e.pointerId); } catch (er) { }
+          var c = cellRect(r, hit.shelf, hit.slot); hole = box(c, '#ffffff', '#9aa1ab', true); ghost = tile(c, st.box, '#ffd400'); ghost.setAttribute('transform', 'translate(' + q.x + ',' + (q.y - LIFT) + ')');
+        }, 300);
+        return;
+      }
       e.preventDefault();   // no text selection while dragging
       if (window.getSelection) window.getSelection().removeAllRanges();
       st = { x: e.clientX, y: e.clientY, hit: hit, box: occAll()[hit.shelf + '/' + hit.slot] || null, drag: false, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
@@ -6125,18 +6138,18 @@
       try { svg.setPointerCapture(e.pointerId); } catch (er) { }
     });
     svg.addEventListener('pointermove', function (e) {
-      if (st && st.view) { if (Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y) > 10) st = null; return; }   // the finger moved: scrolling, not a tap
+      if (st && st.view) { if (Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y) > 10) { st = null; clearTimeout(hold); } return; }   // the finger moved: scrolling, not a tap
       if (!st || !st.box || st.pick) return;
       if (!st.drag && Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y) < 10) return;
-      st.drag = true; var q = at(e), c0 = cellRect(r, st.hit.shelf, st.hit.slot);
+      st.drag = rackBusy = true; var q = at(e), c0 = cellRect(r, st.hit.shelf, st.hit.slot);
       if (!ghost) { hole = box(c0, '#ffffff', '#9aa1ab', true); ghost = tile(c0, st.box, '#ffd400'); }
       var over = rackHit(r, q.x, q.y), oc = over && cellRect(r, over.shelf, over.slot);
       if (mark) { mark.remove(); mark = null; }
       if (oc && !(over.shelf === st.hit.shelf && over.slot === st.hit.slot)) { mark = box(oc, 'rgba(30,111,217,.18)', '#1e6fd9'); svg.appendChild(ghost); }
-      ghost.setAttribute('transform', 'translate(' + q.x + ',' + q.y + ')');
+      ghost.setAttribute('transform', 'translate(' + q.x + ',' + (q.y - (e.pointerType === 'mouse' ? 0 : LIFT)) + ')');
     });
     var end = function (e) {
-      if (!st) return; var s0 = st; st = null;
+      clearTimeout(hold); rackBusy = false; if (!st) return; var s0 = st; st = null;
       var tap = function () { if (opts.onTap) pickShared(occAll(), s0.hit.shelf + '/' + s0.hit.slot, function (bx) { opts.onTap(bx, s0.hit); }); };
       if (s0.view) { tap(); return; }
       if (s0.pick) { clear(); pickSpot(r, s0.hit, s0.shift ? 'range' : 'toggle'); return; }   // Shift / Ctrl: pick places (boxes or empty)
@@ -6159,7 +6172,7 @@
       });
     };
     svg.addEventListener('pointerup', end);
-    svg.addEventListener('pointercancel', function () { st = null; clear(); });
+    svg.addEventListener('pointercancel', function () { clearTimeout(hold); rackBusy = false; st = null; clear(); });
   }
   /** What is in a box, shown under a rack picture when a box is tapped.  open: show the Open button. */
   function boxInfoHtml(loc, open) {
@@ -6271,7 +6284,7 @@
       '<div class="whbig">RACK <b>' + esc(rackNo(r)) + '</b> · SHELF <b>' + pl.shelf + '</b> · BOX <b>' + pl.slot + '</b></div>' +
       '<p class="hint">' + esc(placeText(pl)) + (mkTag(mk) ? ' · ' + esc(mkTag(mk)) : '') + (r.name ? ' · ' + esc(r.name) : '') + '</p>' +
       '<div id="whRack" class="whrack">' + rackSvg(r, pl, loc, rackOcc(r.id, loc)) + '</div><div id="whInfo">' + boxInfoHtml(loc, false) + '</div>' +
-      '<p class="hint">Yellow = this box. <b>Tap</b> another box to pick it · <b>drag</b> a box onto another spot to swap them, then <b>💾 Save</b>.</p>' +
+      '<p class="hint">Yellow = this box. <b>Tap</b> another box to pick it · <b>drag</b> a box onto another spot to swap them<span class="forTouch"> (hold it first)</span>, then <b>💾 Save</b>.</p>' +
       '<div class="btns"><button type="button" class="big" data-x="close">Close</button>' + (rows.length ? '<button type="button" class="big go" data-x="stay" id="whWay"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg> Show me the way</button>' : '') + '</div>' +
       '<p class="hint" style="text-align:center"><button type="button" class="pvbtn" id="whMove"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> Change place</button> <button type="button" class="pvbtn" id="whParts">⇄ Move some parts</button>' +
       (isSup() ? ' <button type="button" class="pvbtn" id="whFix"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> Fix quantity</button> <button type="button" class="pvbtn" id="whDel"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete whole box</button>' : '') + '</p>');

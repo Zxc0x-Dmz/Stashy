@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.88 (2026-12-29)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.89 (2026-12-29)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -2317,7 +2317,9 @@
           : '<p class="hint"><b>' + esc(p.name) + '</b> · ' + esc(codeOf(p)) + ' · ' + have + ' pcs in it</p>') +
         '<label class="lbl">How many?</label><div class="stepper"><button type="button" data-step="-1">−</button><input id="mpQty" type="number" inputmode="numeric" min="1" max="' + have + '" value="' + Math.min(5, have) + '"><button type="button" data-step="1">+</button></div>' +
         '<p class="hint"><button type="button" class="pvbtn" id="mpAll">All ' + have + '</button></p>' +
-        '<label class="lbl" for="mpTo">To which box? (type or scan its code)</label><div class="scanrow"><input id="mpTo" class="mono" type="text" autocapitalize="characters" list="mpList" placeholder="e.g. ' + (isTote_(loc) ? 'C1-B012' : 'C1-B012') + '" value="' + esc(to) + '"><button type="button" class="cam" data-cam="mpTo" aria-label="Scan the box label"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> </button></div>' +
+        '<label class="lbl">Put into a new box</label><div class="picks">' + ['BIN', 'TOTE'].map(function (k) { var c = nextCode(k, p.model);
+          return '<button type="button" class="pickbox new newbig" data-mpt="' + esc(c) + '"><small>＋ New ' + KIND[k].name.toLowerCase() + '</small><b class="mono">' + esc(c) + '</b><span>next free number · label to print</span></button>'; }).join('') + '</div>' +
+        '<label class="lbl" for="mpTo">Or a box you already have (type or scan its code)</label><div class="scanrow"><input id="mpTo" class="mono" type="text" autocapitalize="characters" list="mpList" placeholder="e.g. ' + (isTote_(loc) ? 'C1-B012' : 'C1-B012') + '" value="' + esc(to) + '"><button type="button" class="cam" data-cam="mpTo" aria-label="Scan the box label"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> </button></div>' +
         '<datalist id="mpList">' + Object.keys(BOXES).filter(function (k) { return k !== loc; }).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>' +
         (others.length ? '<p class="hint">Boxes that already have this part:</p><div class="chips">' + others.map(function (l) { return '<button type="button" class="chip" data-mpt="' + esc(l.loc) + '">' + esc(l.loc) + ' · ' + num(l.qty) + '</button>'; }).join('') + '</div>' : '') +
         '<p class="hint" id="mpAfter"></p>' +
@@ -2325,12 +2327,13 @@
       var upd = function () {
         var n = Math.round(num($('mpQty').value)), t = normLoc_($('mpTo').value || '');
         $('mpAfter').textContent = loc + ': ' + have + ' → ' + Math.max(0, have - n) + (t ? ' · ' + t + ': ' + num((lk(t, cur.sku) || {}).qty) + ' → ' + (num((lk(t, cur.sku) || {}).qty) + n) + (BOXES[t] ? '' : ' (new box)') : '');
+        qsa('#modalBody [data-mpt]').forEach(function (b) { b.classList.toggle('on', normLoc_(b.dataset.mpt) === t); });   // only the chosen box is lit
       };
       $('mpQty').addEventListener('input', upd); $('mpTo').addEventListener('input', function () { to = $('mpTo').value; upd(); });
       qsa('#modalBody .stepper button').forEach(function (b) { b.addEventListener('click', function () { setTimeout(upd, 0); }); });
       $('mpAll').onclick = function () { $('mpQty').value = have; upd(); };
       qsa('#modalBody [data-cam]').forEach(function (b) { b.onclick = function () { openCam(b.dataset.cam); }; });
-      qsa('#modalBody [data-mpp]').forEach(function (b) { b.onclick = function () { cur = rows.filter(function (r) { return r.sku === b.dataset.mpp; })[0]; draw(); }; });
+      qsa('#modalBody [data-mpp]').forEach(function (b) { b.onclick = function () { cur = rows.filter(function (r) { return r.sku === b.dataset.mpp; })[0]; if (!BOXES[normLoc_(to)]) to = ''; draw(); }; });   // a new code belongs to the part it was made for
       qsa('#modalBody [data-mpt]').forEach(function (b) { b.onclick = function () { to = b.dataset.mpt; $('mpTo').value = to; upd(); }; });
       upd();
       $('mpGo').onclick = function () {
@@ -2338,13 +2341,13 @@
         if (!signedIn()) return showSignIn();
         if (n < 1) return toast('Enter how many', 'bad');
         if (n > have) return toast(loc + ' only has ' + have, 'bad');
-        if (!KIND[kindOf(t)].re.test(t)) { $('mpTo').focus(); return toast('Type the box code, like C1-B012 or C1-T004', 'bad'); }
+        if (!KIND[kindOf(t)].re.test(t)) { $('mpTo').focus(); return toast('Tap a new blue bin or white box, or type a box code like C1-B012', 'bad'); }
         if (t === loc) return toast('Choose a different box', 'bad');
         var isNew = !BOXES[t];
         enqueue('moveStock', { id: uid(), type: 'TRANSFER', sku: cur.sku, from: loc, to: t, loc: loc, to_loc: t, qty: n, device: cfg.device }, '⇄ ' + n + ' ' + p.name + ' ' + loc + ' → ' + t);
         closeModal(); renderAll();
         toast('Moved ' + n + ' × ' + p.name + ': ' + loc + ' → ' + t + (isNew ? ' (new box: print its label later in Labels)' : ''), 'good');
-        if (isNew && mapData().racks.length) { setTimeout(function () { askPlace(t, after); }, 400); } else if (typeof after === 'function') after();
+        if (isNew && mapData().racks.length) { var placed = function () { if (typeof after === 'function') after(); }; placed.later = true; setTimeout(function () { askPlace(t, placed); }, 400); } else if (typeof after === 'function') after();
       };
     };
     draw();
@@ -2481,7 +2484,7 @@
       max = Math.max(max, n);
       // an empty box is NOT re-used for a new box: a new box always gets a new number (empty boxes: 🔔 → delete them)
     });
-    queue.forEach(function (q) { var to = q.p && normLoc_(q.p.loc || q.p.to || ''); if (to && to.indexOf(pre) === 0) max = Math.max(max, Number(to.slice(pre.length)) || 0); });   // not sent yet
+    queue.forEach(function (q) { [q.p && q.p.loc, q.p && q.p.to].forEach(function (x) { var to = normLoc_(x || ''); if (to.indexOf(pre) === 0) max = Math.max(max, Number(to.slice(pre.length)) || 0); }); });   // not sent yet
     return normLoc_(pre + ('00' + (max + 1)).slice(-Math.max(3, String(max + 1).length)));
   }
   /** Boxes of this kind and model that already hold other parts: a part can be put in with them (mixed box).

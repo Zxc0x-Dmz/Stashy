@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.86 (2026-12-29)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.87 (2026-12-29)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -5347,7 +5347,7 @@
     var flag = c.counted === '' || c.counted == null;
     var go = function (counted) {
       api('resolveCount', { id: id, accept: accept, counted: counted, device: cfg.device })
-        .then(function () { toast(accept ? 'Stock corrected for ' + c.loc : c.loc + ' sent back for recount', 'good'); return refresh(); })
+        .then(function (r) { toast(accept ? 'Stock corrected for ' + c.loc + (r.qty === undefined ? '' : ': now ' + r.qty) : c.loc + ' sent back for recount', 'good'); return refresh(); })
         .catch(function (e) { toast(e.message, 'bad'); });
     };
     if (accept && flag) {

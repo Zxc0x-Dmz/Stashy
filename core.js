@@ -165,6 +165,7 @@ Core.prototype.move = function (p) {
   } else if (type === 'SEAL') {
     if (src.type !== 'TOTE' && !isTote_(src.loc)) fail_(src.loc + ' is not a white box');
     var was = num_(src.qty);
+    this.closeCounts_(src, p.mechanic, now);
     this.s.update('Locations', src, { qty: qty, sealed_date: 'LOCKED ' + now.slice(0, 10), last_count: now.slice(0, 10) });
     this.log_({ id: p.id, ts: now, type: 'SEAL', sku: src.sku, to_loc: src.loc, qty: qty - was, mechanic: p.mechanic, note: 'Sealed with ' + qty + (p.note ? ' - ' + p.note : ''), device: p.device });
   } else { // RESTOCK / TRANSFER
@@ -201,6 +202,13 @@ Core.prototype.flagCount_ = function (loc, note) {
   this.s.append('Counts', { id: 'F' + Date.now(), ts: this.nowIso(), loc: loc.loc, sku: loc.sku, expected: num_(loc.qty), counted: '', variance: '', counter: note, status: 'REVIEW', resolved_by: '', resolved_ts: '' });
 };
 
+/** A box was counted or sealed again: its older open differences no longer apply. */
+Core.prototype.closeCounts_ = function (loc, by, now) {
+  var self = this;
+  this.s.rows('Counts').filter(function (c) { return c.status === 'REVIEW' && c.sku === loc.sku && normLoc_(c.loc) === normLoc_(loc.loc); })
+    .forEach(function (c) { self.s.update('Counts', c, { status: 'REPLACED', resolved_by: by || '', resolved_ts: now }); });
+};
+
 /**
  * Blind count.  p = {id, loc, sku, counted, counter, attempt}   (sku: which part in the box)
  * The counter never sees the system quantity.  First mismatch: nothing saved, asked to recount.
@@ -215,6 +223,7 @@ Core.prototype.count = function (p) {
   if (counted < 0 || String(p.counted).trim() === '') fail_('Enter the number you counted');
   var match = counted === expected;
   if (!match && num_(p.attempt) < 2) return { ok: true, match: false, recount: true };
+  this.closeCounts_(loc, p.counter, now);
   this.s.append('Counts', {
     id: p.id || 'C' + Date.now(), ts: now, loc: loc.loc, sku: loc.sku, expected: expected, counted: counted,
     variance: counted - expected, counter: p.counter || '', status: match ? 'OK' : 'REVIEW', resolved_by: '', resolved_ts: ''
@@ -224,7 +233,8 @@ Core.prototype.count = function (p) {
   return { ok: true, match: match, saved: true, version: this.s.version() };
 };
 
-/** Supervisor decision on a REVIEW count.  p = {id, accept, by, counted (optional new figure)} */
+/** Supervisor decision on a REVIEW count.  p = {id, accept, by, counted (optional new figure: the number in the box now)}
+ *  Accept adds the difference the count found to the stock of now, so pieces moved after the count stay moved. */
 Core.prototype.resolveCount = function (p) {
   var c = null, rows = this.s.rows('Counts');
   for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === String(p.id)) c = rows[i];
@@ -234,14 +244,15 @@ Core.prototype.resolveCount = function (p) {
   if (p.accept) {
     var loc = this.findLoc_(c.loc, c.sku);
     if (!loc) fail_(c.loc + ' no longer has ' + c.sku);
-    var target = p.counted !== undefined && p.counted !== '' ? Math.round(num_(p.counted)) : num_(c.counted);
-    var delta = target - num_(loc.qty);
+    var was = num_(loc.qty), fresh = p.counted !== undefined && p.counted !== '';
+    var target = fresh ? Math.round(num_(p.counted)) : was + num_(c.counted) - num_(c.expected), delta = target - was;
+    this.closeCounts_(loc, p.by, now);
     this.s.update('Locations', loc, unlock_(loc, { qty: target, last_count: now.slice(0, 10) }, now));
-    this.log_({ id: 'ADJ-' + c.id, ts: now, type: 'ADJUST', sku: loc.sku, to_loc: loc.loc, qty: delta, mechanic: p.by, note: 'Count correction (was ' + (target - delta) + ', counted ' + target + ')', device: p.device });
+    this.log_({ id: 'ADJ-' + c.id, ts: now, type: 'ADJUST', sku: loc.sku, to_loc: loc.loc, qty: delta, mechanic: p.by, note: 'Count correction (was ' + was + ', counted ' + (fresh || target === num_(c.counted) ? target : num_(c.counted) + ', moved since, now ' + target) + ')', device: p.device });
   }
   this.s.update('Counts', c, { status: p.accept ? 'APPROVED' : 'REJECTED', resolved_by: p.by || '', resolved_ts: now });
   this.s.bump();
-  return { ok: true, version: this.s.version() };
+  return { ok: true, qty: p.accept ? target : undefined, version: this.s.version() };
 };
 
 /**

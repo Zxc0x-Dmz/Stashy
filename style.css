@@ -1966,7 +1966,7 @@ body:not(.sup) .pv .pvbar { display: none; }   /* only a supervisor can make a p
 .pd .ordlvl summary { font-size: var(--fs-xs); color: var(--mute); cursor: pointer; }
 .pd .pd-facts { gap: 10px; margin-top: 16px; }
 .pd .pd-facts > div { background: var(--soft); border-radius: var(--r-md); padding: 10px 12px; gap: 2px; }
-.pd .pd-facts small { text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+.pd .pd-facts small { text-transform: uppercase; letter-spacing: .06em; font-size: var(--fs-xs); }
 .pd .pd-mat { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 4px 10px !important; }
 .pd .pd-mat small { flex-basis: 100%; }
 .pd .pd-mat .pvbtn { margin-left: auto; }
@@ -2016,3 +2016,38 @@ body.hasbasket #picPill { bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 .bkgo { width: 100%; margin-top: 14px; min-height: 58px; }
 @media (max-width: 430px) { .bkrow select { grid-column: 1 / -1; } .bkrow .bkq { grid-column: 1 / -1; } .bkq input { flex: 1; } .bkq button { width: 64px; } }
 body:has(#tab-map.on #mapEdit:not([style*="none"])) .basketbar { display: none; }
+
+/* ===== 4.85 sizes: nothing cut off, nothing under 12px, finger-size buttons on every touch screen (checked by tests/test_sizes.js) ===== */
+small:where(:not(.lab *, .page *, .rep *, .pvpages *, #printArea *)) { font-size: max(12px, .83em); }   /* screens only: printed stickers and reports keep their own sizes */
+.tbadge { font-size: 12px; }
+.list .item .t1 { white-space: normal; overflow-wrap: anywhere; }   /* the full part name, on two lines when needed */
+.list .staffrow .grow { flex: 1 1 170px; min-width: 170px; }
+input:placeholder-shown { text-overflow: ellipsis; }
+input.scan::placeholder { font: 400 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
+#mapTop .ic { width: 1.25em; height: 1.25em; display: inline-block; margin: 0; }   /* icons in the map's buttons are not the map drawing */
+.rcv .seg2 button { flex: 1 1 calc(50% - 6px); min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); color: var(--ink); font-weight: 600; font-size: var(--fs-sm); }
+.rcv .seg2 button.on { background: var(--blue); color: #fff; }
+.stepper button { flex: none; } .stepper input { min-width: 0; }
+.pd .ordlvl .stepper { gap: 6px; } .pd .ordlvl .stepper button { width: 44px; } .pd .ordlvl .stepper input { padding-inline: 2px; }
+@media (min-width: 701px) and (max-width: 1500px) { .mcard { flex-direction: column; align-items: flex-start; } .mcard .mc { margin-left: 0; } }
+@media (min-width: 701px) { .rcv .seg2 button { flex: 1; } }
+@media (max-width: 600px) {
+  #tab-take .findbar { flex-wrap: wrap; }   /* the search box gets the whole width, Photo and Scan sit under it */
+  #tab-take .findbar .search { flex: 1 1 100%; }
+  #tab-take .findbar .picbtn { flex: 1; flex-direction: row; gap: 8px; font-size: var(--fs-md); }
+  #tab-take .findbar .uvb-scan { flex: 1; text-align: center; }
+  main .tablewrap:not(:has(.cardt)) { overflow-x: auto; }   /* a wide table swipes sideways instead of losing its last columns */
+}
+@media (pointer: coarse) {
+  .pvbtn, .lbgroup .pvbtn, .auhbtns .pvbtn, .rkexp .pvbtn, .nplist .npin .pvbtn, .stkrow .pvbtn, .photobtn, .pd .pd-left .photobtn, .seg button, .chip, .list .item button, .rksel, #demoReset, #fixRackNums { min-height: 44px; }
+  .pvbtn, .mapfloat button, .mapedit button { min-width: 44px; }
+  summary { min-height: 44px; align-content: center; }
+  #mapLayers .eye, #mapLayers .lk { width: 40px; height: 40px; }
+  .nplink { display: inline-block; padding: 12px 0; }
+  .top { padding-block: 4px; } .bell i { top: -2px; }
+  .bell, .me, .brand { min-height: 40px; } .bell { min-width: 44px; } .brand { align-content: center; }
+}
+@media (max-width: 340px) { body.sup .tabs button { flex: 1 1 auto; letter-spacing: -.2px; } .kindbtn { padding-inline: 6px; } }
+@media (max-width: 430px) { .pd .pd-facts > div { padding-inline: 9px; } .pd .pd-facts b.mono { font-size: 12.5px; letter-spacing: -.3px; } }   /* a 10-digit HS code stays on one line */
+@media (max-width: 380px) { #planEdit .row2 { flex-direction: column; } }
+@media (max-width: 600px) { main #repSum .tablewrap { overflow-x: auto; } }

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stashy">
-<link rel="stylesheet" href="style.css?v=4.84">
+<link rel="stylesheet" href="style.css?v=4.85">
 </head>
 <body>
 <style>
@@ -69,7 +69,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-map"/></svg></span><div><h2>Workshop map</h2><p>Find where a part is kept, or walk through the workshop in 3D.</p></div></div>
     <div id="mapDraftNote"></div>
     <div id="mapFind">
-      <label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="mapQ" type="search" placeholder="Where is…? Type a part name or SKU (e.g. mainboard controller C1)" autocomplete="off"></label>
+      <label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="mapQ" type="search" placeholder="Where is…? Part name or SKU" autocomplete="off"></label>
       <div id="mapHits" class="ordlist"></div>
     </div>
     <div id="mapSteps"></div>
@@ -89,7 +89,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <button type="button" class="big go" id="shRecv" style="width:100%"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Receive a shipment (PO / TO)</button>
     <div id="shSummary" class="summary"></div>
     <div class="chips" id="shSiteChips"></div>
-    <div class="filters"><input id="shSearch" type="search" placeholder="Search carton, PO / TO number, part name or SKU" autocomplete="off"></div>
+    <div class="filters"><input id="shSearch" type="search" placeholder="Search carton, PO / TO or part" autocomplete="off"></div>
     <div id="shCartons"></div>
     <h3 style="margin:18px 0 6px">Shipments received</h3>
     <div id="shList"></div>
@@ -100,12 +100,12 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
       <div class="auhbtns"><button type="button" class="pvbtn" id="auhRecv"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Receive into Abu Dhabi</button><button type="button" class="pvbtn" id="auhOld">📋 Register old stock</button></div></div>
     <div id="auhSummary" class="summary"></div>
     <div class="chips" id="auhModels"></div>
-    <div class="auhbar"><input id="auhSearch" type="search" placeholder="Search part name, SKU, carton or pallet" autocomplete="off"><div class="seg" id="auhView"><button type="button" data-av="part" class="on">By part</button><button type="button" data-av="pallet">By pallet</button></div></div>
+    <div class="auhbar"><input id="auhSearch" type="search" placeholder="Search part, carton or pallet" autocomplete="off"><div class="seg" id="auhView"><button type="button" data-av="part" class="on">By part</button><button type="button" data-av="pallet">By pallet</button></div></div>
     <div id="auhList"></div>
   </section>
   <section id="tab-racks" class="tab">
     <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-racks"/></svg></span><div><h2>Racks</h2><p>Every rack, shelf and box, and what is inside.</p></div></div>
-    <div class="filters"><label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="rkSearch" type="search" placeholder="Search a rack, box code, part name or SKU" autocomplete="off"></label></div>
+    <div class="filters"><label class="search"><span aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><input id="rkSearch" type="search" placeholder="Search rack, box or part" autocomplete="off"></label></div>
     <div id="rkSummary" class="rkstats"></div>
     <div class="rkexp"><span>⬇ Export all racks: every shelf, every place, what is in it</span><button type="button" class="pvbtn" id="rkXlsx">⬇ Excel (one tab per rack)</button><button type="button" class="pvbtn" id="rkCsv">⬇ CSV</button><button type="button" class="pvbtn" id="rkPdf">⬇ PDF</button></div>
     <div id="rkList"></div>
@@ -127,7 +127,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
   <section id="tab-take" class="tab on">
     <div class="findbar">
       <!-- From Uiverse.io by TimTrayler - https://uiverse.io/TimTrayler/orange-bat-25 (MIT License) -->
-      <label class="search uvs"><span class="uvs-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg></span><input id="scanInput" type="search" placeholder="Search part, SKU, NetSuite no. or model…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search parts"><button type="button" class="uvs-mic" id="voiceSearch" aria-label="Search by voice" title="Search by voice" hidden><svg class="voice-search" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="m12 15c1.66 0 3-1.31 3-2.97v-7.02c0-1.66-1.34-3.01-3-3.01s-3 1.34-3 3.01v7.02c0 1.66 1.34 2.97 3 2.97z"></path><path fill="#34a853" d="m11 18.08h2v3.92h-2z"></path><path fill="#fbbc05" d="m7.05 16.87c-1.27-1.33-2.05-2.83-2.05-4.87h2c0 1.45 0.56 2.42 1.47 3.38v0.32l-1.15 1.18z"></path><path fill="#ea4335" d="m12 16.93a4.97 5.25 0 0 1 -3.54 -1.55l-1.41 1.49c1.26 1.34 3.02 2.13 4.95 2.13 3.87 0 6.99-2.92 6.99-7h-1.99c0 2.92-2.24 4.93-5 4.93z"></path></svg></button></label>
+      <label class="search uvs"><span class="uvs-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg></span><input id="scanInput" type="search" placeholder="Search part or SKU…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search parts"><button type="button" class="uvs-mic" id="voiceSearch" aria-label="Search by voice" title="Search by voice" hidden><svg class="voice-search" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="m12 15c1.66 0 3-1.31 3-2.97v-7.02c0-1.66-1.34-3.01-3-3.01s-3 1.34-3 3.01v7.02c0 1.66 1.34 2.97 3 2.97z"></path><path fill="#34a853" d="m11 18.08h2v3.92h-2z"></path><path fill="#fbbc05" d="m7.05 16.87c-1.27-1.33-2.05-2.83-2.05-4.87h2c0 1.45 0.56 2.42 1.47 3.38v0.32l-1.15 1.18z"></path><path fill="#ea4335" d="m12 16.93a4.97 5.25 0 0 1 -3.54 -1.55l-1.41 1.49c1.26 1.34 3.02 2.13 4.95 2.13 3.87 0 6.99-2.92 6.99-7h-1.99c0 2.92-2.24 4.93-5 4.93z"></path></svg></button></label>
       <button class="picbtn" type="button" id="picSearch" title="Search by photo: take or choose a picture of the part"><span><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg></span><b>Photo</b></button>
       <input type="file" id="picFile" accept="image/*" hidden>
       <input type="file" id="picCap" accept="image/*" capture="environment" hidden>
@@ -159,7 +159,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-restock"/></svg></span><div><h2>Restock</h2><p>Put parts from waiting cartons into a bin or box.</p></div></div>
     <p class="hint">Cartons waiting from shipments and Abu Dhabi. Pick one and put its parts into a blue bin or white box.</p>
     <div class="scanrow">
-      <input id="restockInput" class="scan" placeholder="Scan carton (CT-0001) or search a part" autocomplete="off" autocapitalize="characters">
+      <input id="restockInput" class="scan" placeholder="Scan carton or search part" autocomplete="off" autocapitalize="characters">
       <button class="cam" data-cam="restockInput"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> </button>
     </div>
     <div id="rsList"></div>
@@ -172,7 +172,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
   <section id="tab-price" class="tab">
     <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-price"/></svg></span><div><h2>Prices</h2><p>Unit price of every part. Tap a price to change it.</p></div></div>
     <div class="filters">
-      <label class="search prsearch"><span aria-hidden="true">🔍</span><input id="prQ" type="search" placeholder="Search name, SKU or model… e.g. brake lever 400c" autocomplete="off"></label>
+      <label class="search prsearch"><span aria-hidden="true">🔍</span><input id="prQ" type="search" placeholder="Name, SKU or model" autocomplete="off"></label>
       <div class="chips" id="prModels"></div>
       <label class="tog"><input type="checkbox" id="prNone"> No price only</label>
       <label class="tog"><input type="checkbox" id="prStock"> In stock only</label>
@@ -270,7 +270,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
       <button data-lb="CARTON">Carton labels</button>
     </div>
     <div class="filters">
-      <input id="labelSearch" placeholder="Filter: rack (R1), model (OK4), SKU, name" autocomplete="off">
+      <input id="labelSearch" placeholder="Filter by rack, model, SKU, name" autocomplete="off">
       <details id="lbSet" class="lbset"><summary>⚙ Print settings <small id="lbSetTxt"></small></summary><div class="filters">
       <select id="labelLayout">
         <option value="3x8">A4 · 24 per sheet (70 × 37 mm)</option>
@@ -492,9 +492,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 <div id="toast" class="toast hidden"></div>
 <div id="printArea"></div>
 
-<script src="core.js?v=4.84"></script>
-<script src="demo-seed.js?v=4.84"></script>
-<script src="walk3d.js?v=4.84"></script>
-<script src="app.js?v=4.84"></script>
+<script src="core.js?v=4.85"></script>
+<script src="demo-seed.js?v=4.85"></script>
+<script src="walk3d.js?v=4.85"></script>
+<script src="app.js?v=4.85"></script>
 </body>
 </html>

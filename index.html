@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stashy">
-<link rel="stylesheet" href="style.css?v=4.85">
+<link rel="stylesheet" href="style.css?v=4.86">
 </head>
 <body>
 <style>
@@ -96,7 +96,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
   </section>
   <!-- ABU DHABI: the spare parts kept in cartons on pallets at the Abu Dhabi warehouse -->
   <section id="tab-auh" class="tab">
-    <div class="auhhead"><div><h2>🏭 Abu Dhabi warehouse</h2><p class="hint">Spare parts in cartons on pallets. They count in Stock and in the full count.</p></div>
+    <div class="auhhead"><div><h2>🏭 Abu Dhabi warehouse</h2><p class="hint">Spare parts in cartons on pallets. They count in Stock and in the monthly count.</p></div>
       <div class="auhbtns"><button type="button" class="pvbtn" id="auhRecv"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Receive into Abu Dhabi</button><button type="button" class="pvbtn" id="auhOld">📋 Register old stock</button></div></div>
     <div id="auhSummary" class="summary"></div>
     <div class="chips" id="auhModels"></div>
@@ -224,19 +224,18 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 
   <!-- COUNT -->
   <section id="tab-count" class="tab">
-    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-count"/></svg></span><div><h2>Count</h2><p>Count a few bins each day to keep stock correct.</p></div></div>
+    <div class="maphead"><span class="mh-ic" aria-hidden="true"><svg class="ic"><use href="#i-count"/></svg></span><div><h2>Count</h2><p>Every part once a year, a list each month.</p></div></div>
     <button type="button" class="pvbtn hidden" id="lockedBtn"></button>
     <div class="countHead">
       <div>
-        <h3 id="schedTitle">Today's count</h3>
+        <h3 id="schedTitle">Count</h3>
         <p class="hint" id="schedHint"></p>
       </div>
       <select id="schedDay">
-        <optgroup label="Count plan (Setup → Cycle count plan)">
-          <option value="cycle">Blue bin cycle count</option>
-          <option value="full">Full count · blue bins + white boxes</option>
+        <optgroup label="Count plan">
+          <option value="month">This month's list</option>
         </optgroup>
-        <optgroup label="Daily 15-minute count">
+        <optgroup label="Extra counts">
           <option value="1">Mon · OK4 A-items</option>
           <option value="2">Tue · NB3 A-items</option>
           <option value="3">Wed · NB2 A-items</option>
@@ -319,25 +318,7 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
     <div class="panel" id="planPanel">
       <h3>📅 Cycle count plan</h3>
       <div id="planNow" class="plannow"></div>
-      <div class="sup-only" id="planEdit">
-        <h4>Blue bin cycle count <small>(blue bins only)</small></h4>
-        <div class="row2">
-          <div><label class="lbl">How often</label><select id="planCycleEvery">
-            <option value="1w">Every week</option><option value="2w">Every 2 weeks</option><option value="1m">Every month</option>
-            <option value="2m">Every 2 months</option><option value="3m">Every 3 months</option></select></div>
-          <div><label class="lbl">Starts on (then repeats)</label><input id="planCycleStart" type="date"></div>
-        </div>
-        <h4>Full count <small>(blue bins + white boxes)</small></h4>
-        <div class="row2">
-          <div><label class="lbl">How often</label><select id="planFullEvery">
-            <option value="3">Every 3 months</option><option value="6">Every 6 months</option><option value="12">Every year</option></select></div>
-          <div><label class="lbl">Starts on (then repeats)</label><input id="planFullStart" type="date"></div>
-        </div>
-        <label class="lbl">Warn everyone before a count</label>
-        <select id="planWarn"><option value="3">3 days before</option><option value="7">1 week before</option><option value="14">2 weeks before</option></select>
-        <p class="hint">Counting can start as soon as the warning shows. A count is finished when every box in it has been counted.</p>
-        <button id="planSave" class="big ok" type="button">Save count plan</button>
-      </div>
+      <p class="hint">Every part is counted once a year, a list each month. Main parts (A) are counted every 3 months. Parts you miss move to the next months. Locked boxes are skipped.</p>
     </div>
     <div class="panel">
       <h3>Connection</h3>
@@ -492,9 +473,9 @@ window.addEventListener('load',function(){setTimeout(hide,Math.max(0,700-(Date.n
 <div id="toast" class="toast hidden"></div>
 <div id="printArea"></div>
 
-<script src="core.js?v=4.85"></script>
-<script src="demo-seed.js?v=4.85"></script>
-<script src="walk3d.js?v=4.85"></script>
-<script src="app.js?v=4.85"></script>
+<script src="core.js?v=4.86"></script>
+<script src="demo-seed.js?v=4.86"></script>
+<script src="walk3d.js?v=4.86"></script>
+<script src="app.js?v=4.86"></script>
 </body>
 </html>

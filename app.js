@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.85 (2026-12-29)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.86 (2026-12-29)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -1936,7 +1936,7 @@
   function renderSupSum() {
     var box = $('supSum'); if (!isSup() || booting() || !snap.parts.length) { box.innerHTML = ''; return; }
     var c = [['alert', toOrder().length, 'to order', 'ord', toOrder().length ? 'bad' : ''], ['ship', incList().filter(function (x) { return !x.got; }).length, 'invoices coming', 'ship', ''],
-      ['tag', needLabel().length, 'need a sticker', 'labels', needLabel().length ? 'warn' : ''], ['count', dueRounds().length, 'counts due', 'count', dueRounds().length ? 'warn' : '']];
+      ['tag', needLabel().length, 'need a sticker', 'labels', needLabel().length ? 'warn' : ''], ['count', countDue(), 'parts to count', 'count', countDue() ? 'warn' : '']];
     box.innerHTML = '<div class="supsum">' + c.map(function (x) { return '<button type="button" class="ss ' + x[4] + '" data-ss="' + x[3] + '">' + ic(x[0]) + '<b>' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('') + '</div>';
     qsa('#supSum [data-ss]').forEach(function (b) { b.onclick = function () { if (b.dataset.ss === 'ord') openOrderList(); else { showTab(b.dataset.ss); window.scrollTo(0, 0); } }; });
   }
@@ -5184,12 +5184,11 @@
     }).catch(function (e) { var box = $('histBox'); if (box) box.textContent = 'Could not load history: ' + e.message; });
   }
 
-  /* ---------------- COUNT PLAN: blue bin cycle count + full count (blue bins + white boxes) ----------------
-   * Settings 'countPlan' = {cycleEvery: '1m', cycleStart: 'YYYY-MM-DD', fullEvery: 6, fullStart: 'YYYY-MM-DD', warnDays: 7}.
-   * Each count repeats from its start date (start, start + every, ...).  A round opens warnDays before its date (the
-   * warning) and is finished when every box in it has been counted since it opened.  Nothing has to be ticked off. */
-  var CYCLE_EVERY = { '1w': [7, 'd', 'every week'], '2w': [14, 'd', 'every 2 weeks'], '1m': [1, 'm', 'every month'], '2m': [2, 'm', 'every 2 months'], '3m': [3, 'm', 'every 3 months'] };
-  var FULL_EVERY = { 3: 'every 3 months', 6: 'every 6 months', 12: 'every year' };
+  /* ---------------- COUNT PLAN: every part once a year, a list each month ----------------
+   * The year is January to December.  Each month asks for (parts still to count) / (months left), counted longest ago
+   * first, so missed parts move on by themselves.  Main parts (abc A) go round every 3 months.  A part is counted when all
+   * its boxes (blue bins, white boxes, cartons; not locked ones) were.  Worked out from last_count: nothing else is saved. */
+  var PLAN_FIRST = '2027-01-01', PLAN_RED_DAYS = 7;   // red strip in the last days of the month
   function isoDate(d) { return /^\d{4}-\d\d-\d\d$/.test(d || '') && !isNaN(new Date(d + 'T00:00:00Z')) ? d : ''; }
   function isoAdd(d, n, unit) {
     var t = new Date(d + 'T00:00:00Z');
@@ -5200,116 +5199,71 @@
   function dayDiff(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5); }   // days from a to b
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fmtDay(d) { if (!isoDate(d)) return d || ''; var t = new Date(d + 'T00:00:00Z'); return WD[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (d.slice(0, 4) !== today().slice(0, 4) ? ' ' + d.slice(0, 4) : ''); }
-  function planWhen(d) { var n = dayDiff(today(), d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? 'in ' + n + ' days' : -n + ' days ago'; }
-  function countPlan() {
-    var row = (snap.settings || []).filter(function (r) { return r.key === 'countPlan'; })[0], p = null;
-    try { p = row && JSON.parse(row.value); } catch (e) { p = null; }
-    p = p || {};
-    return {
-      cycleEvery: CYCLE_EVERY[p.cycleEvery] ? p.cycleEvery : '1m', cycleStart: isoDate(p.cycleStart) || '2027-01-04',
-      fullEvery: FULL_EVERY[p.fullEvery] ? num(p.fullEvery) : 6, fullStart: isoDate(p.fullStart) || '2027-06-01',
-      warnDays: num(p.warnDays) >= 1 && num(p.warnDays) <= 30 ? num(p.warnDays) : 7, saved: !!row, by: row && row.by || ''
-    };
-  }
-  var roundMemo = { k: '', v: {} };
-  /** The current round of 'cycle' or 'full': {key, name, unit, date, open, next, state: idle|soon|today|late|done, boxes, left}. */
-  function planRound(key) {
-    var memoKey = snap.version + '|' + today() + '|' + ((snap.settings || []).filter(function (r) { return r.key === 'countPlan'; })[0] || {}).value;
-    if (roundMemo.k !== memoKey) roundMemo = { k: memoKey, v: {} };
-    if (roundMemo.v[key]) return roundMemo.v[key];
-    var pl = countPlan(), full = key === 'full', ev = full ? [pl.fullEvery, 'm'] : CYCLE_EVERY[pl.cycleEvery], start = full ? pl.fullStart : pl.cycleStart;
-    var stepDays = ev[1] === 'd' ? ev[0] : ev[0] * 30, warn = Math.min(pl.warnDays, Math.floor(stepDays / 2)), t = today();
-    // the latest round whose warning has started; before the first one: that first one (not open yet)
-    var k = 0, date = start;
-    while (k < 2000) { var nd = isoAdd(start, (k + 1) * ev[0], ev[1]); if (dayDiff(t, nd) > warn) break; k++; date = nd; }
-    var open = isoAdd(date, -warn, 'd'), opened = dayDiff(t, open) <= 0;
-    var boxes = (snap.locations || []).filter(function (l) { return l.sku && P[l.sku] && (l.type === 'BIN' || (full && (l.type === 'TOTE' || l.type === 'CARTON'))) && !isLocked(l); });
-    var left = boxes.filter(function (l) { return !((l.last_count || '') >= open); });
-    var until = dayDiff(t, date);
-    var r = {
-      key: key, name: full ? 'Full count (blue bins + white boxes + cartons)' : 'Blue bin cycle count', unit: full ? 'boxes' : 'blue bins',
-      every: full ? FULL_EVERY[pl.fullEvery] : CYCLE_EVERY[pl.cycleEvery][2], date: date, open: open, warn: warn,
-      next: opened ? isoAdd(start, (k + 1) * ev[0], ev[1]) : date, boxes: boxes, left: left,
-      state: !opened ? 'idle' : boxes.length && !left.length ? 'done' : !boxes.length ? 'idle' : until > 0 ? 'soon' : until === 0 ? 'today' : 'late'
-    };
-    return (roundMemo.v[key] = r);
-  }
-  /** Planned counts that are coming or on now, the most urgent first.  A full count that is on covers the blue bins too. */
-  function dueRounds() {
-    if (!signedIn()) return [];
-    var f = planRound('full'), c = planRound('cycle'), out = [];
-    [f, c].forEach(function (r) { if (r.state === 'soon' || r.state === 'today' || r.state === 'late') out.push(r); });
-    if (f.state === 'today' || f.state === 'late') out = out.filter(function (r) { return r.key === 'full'; });
-    out.sort(function (a, b) { return (a.state === 'soon') - (b.state === 'soon') || a.date.localeCompare(b.date); });
-    return out;
-  }
-  function countOpen() { return dueRounds().length > 0; }
-  function renderCountAlert() {
-    var due = dueRounds(), el = $('countAlert'), badge = $('countBadge'), hide = load('inv.calertHide', {});
-    var shown = due.filter(function (r) { return r.state !== 'soon' || hide[r.key] !== r.date + '/' + today(); });
-    el.hidden = !shown.length || current === 'count';   // the Count tab shows the same at its top
-    el.innerHTML = shown.map(function (r) {
-      var on = r.state !== 'soon', n = r.left.length;
-      var head = r.state === 'soon' ? '📅 ' + r.name + ' ' + planWhen(r.date) + ' · ' + fmtDay(r.date) :
-        r.state === 'today' ? '📅 ' + r.name + ' is TODAY' : '⚠ ' + r.name + ' is on since ' + fmtDay(r.date) + ' (' + planWhen(r.date) + ')';
-      return '<div class="ca ' + (on ? 'due' : 'soon') + '" data-ca="' + r.key + '"><div class="grow">' + esc(head) +
-        '<small>' + n + ' of ' + r.boxes.length + ' ' + r.unit + ' still to count' + (r.state === 'soon' ? '. You can start now.' : '.') + '</small></div>' +
-        '<button type="button" data-cago="' + r.key + '">Count now</button>' + (on ? '' : '<button type="button" class="x" data-cax="' + r.key + '" aria-label="Hide for today">✕</button>') + '</div>';
-    }).join('');
-    qsa('[data-cago]', el).forEach(function (b) { b.onclick = function () { dayPicked = b.dataset.cago; showTab('count'); }; });
-    qsa('[data-cax]', el).forEach(function (b) {
-      b.onclick = function () { var r = planRound(b.dataset.cax), h = load('inv.calertHide', {}); h[r.key] = r.date + '/' + today(); save('inv.calertHide', h); renderCountAlert(); };
+  var roundMemo = { k: '', v: null };
+  /** This month's count: {date, open, next, state: idle|soon|late|done, list: boxes still to count, left/total: parts this month, yearDone/yearAll}. */
+  function planMonth() {
+    var t = today() < PLAN_FIRST ? PLAN_FIRST : today(), key = snap.version + '|' + today();
+    if (roundMemo.k === key) return roundMemo.v;
+    var m0 = t.slice(0, 8) + '01', y0 = t.slice(0, 5) + '01-01', m = num(t.slice(5, 7)) - 1, q0 = isoAdd(y0, m - m % 3, 'm'), next = isoAdd(m0, 1, 'm');
+    var by = {}, groups = { A: { from: q0, months: 3 - m % 3, open: [], done: 0 }, rest: { from: y0, months: 12 - m, open: [], done: 0 } };
+    var r = { date: m0, next: next, list: [], left: 0, total: 0, yearDone: 0, yearAll: 0 };
+    (snap.locations || []).forEach(function (l) { if (l.sku && P[l.sku] && !isLocked(l)) (by[l.sku] = by[l.sku] || []).push(l); });
+    Object.keys(by).forEach(function (sku) {
+      var g = P[sku].abc === 'A' ? groups.A : groups.rest, dates = by[sku].map(function (l) { return l.last_count || ''; }).sort();
+      var now = dates[dates.length - 1] >= m0, boxes = by[sku].filter(function (l) { return (l.last_count || '') < g.from; });
+      r.yearAll++; if (dates[0] >= y0) r.yearDone++;
+      if (!boxes.length) { if (now) g.done++; return; }
+      boxes.sort(function (a, b) { return a.loc.localeCompare(b.loc); });
+      g.open.push({ boxes: boxes, sort: (now ? '0' : '1') + (dates[0] || '0000') + boxes[0].loc + sku });   // a part already started stays on top
     });
-    var top = due[0];
-    badge.hidden = !top;
-    if (top) { badge.textContent = top.left.length > 99 ? '99+' : String(top.left.length); badge.className = 'tbadge' + (top.state === 'soon' ? ' soon' : ''); }
+    var picked = [];
+    [groups.A, groups.rest].forEach(function (g) {
+      var want = Math.ceil((g.open.length + g.done) / g.months);
+      g.open.sort(function (a, b) { return a.sort < b.sort ? -1 : 1; });
+      var todo = g.open.slice(0, Math.max(0, want - g.done));
+      picked = picked.concat(todo); r.total += g.done + todo.length;
+    });
+    picked.sort(function (a, b) { return a.sort < b.sort ? -1 : 1; }).forEach(function (x) { r.list = r.list.concat(x.boxes); });
+    r.left = picked.length;
+    r.state = today() < PLAN_FIRST || !r.yearAll ? 'idle' : !r.left ? 'done' : dayDiff(t, next) <= PLAN_RED_DAYS ? 'late' : 'soon';
+    roundMemo = { k: key, v: r };
+    return r;
+  }
+  function monthName(d) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][num(d.slice(5, 7)) - 1]; }
+  /** Parts still to count this month (0 = nothing due).  Supervisors only: mechanics cannot count (MECHANIC_OPS). */
+  function countDue() { if (!signedIn() || !isSup()) return 0; var r = planMonth(); return r.state === 'soon' || r.state === 'late' ? r.left : 0; }
+  function countOpen() { return countDue() > 0; }
+  function renderCountAlert() {
+    var n = countDue(), r = planMonth(), late = r.state === 'late', el = $('countAlert'), badge = $('countBadge');
+    el.hidden = !n || current === 'count' || (!late && load('inv.calertHide', '') === today());   // the Count tab shows the same at its top
+    el.innerHTML = !n ? '' : '<div class="ca ' + (late ? 'due' : 'soon') + '"><div class="grow">' + (late ? '⚠ ' : '📅 ') + monthName(r.date) + ' count: ' + n + ' part' + (n === 1 ? '' : 's') + ' left' +
+      '<small>' + (r.total - n) + ' of ' + r.total + ' counted. Finish by ' + esc(fmtDay(isoAdd(r.next, -1, 'd'))) + '.</small></div>' +
+      '<button type="button" data-cago="month">Count now</button>' + (late ? '' : '<button type="button" class="x" data-cax="month" aria-label="Hide for today">✕</button>') + '</div>';
+    qsa('[data-cago]', el).forEach(function (b) { b.onclick = function () { dayPicked = null; showTab('count'); }; });
+    qsa('[data-cax]', el).forEach(function (b) { b.onclick = function () { save('inv.calertHide', today()); renderCountAlert(); }; });
+    badge.hidden = !n;
+    badge.textContent = n > 99 ? '99+' : String(n); badge.className = 'tbadge' + (late ? '' : ' soon');
   }
 
   $('prefDark').onchange = function () { prefs.dark = this.checked; save('inv.prefs', prefs); applyPrefs(); toast(prefs.dark ? 'Dark mode on' : 'Dark mode off', 'good'); };
   $('prefSound').onchange = function () { prefs.sound = this.checked; save('inv.prefs', prefs); if (prefs.sound) beep(true); toast(prefs.sound ? 'Beep on' : 'Beep off', 'good'); };
 
-  /* Setup → 📅 Cycle count plan: everyone sees it, supervisors change it */
-  var planDirty = false;
-  ['planCycleEvery', 'planCycleStart', 'planFullEvery', 'planFullStart', 'planWarn'].forEach(function (id) { $(id).addEventListener('input', function () { planDirty = true; }); $(id).addEventListener('change', function () { planDirty = true; }); });
+  /* Setup → 📅 Cycle count plan */
   function renderPlan() {
-    var pl = countPlan();
-    $('planNow').innerHTML = ['cycle', 'full'].map(function (k) {
-      var r = planRound(k), st = r.state, cls = st === 'soon' ? 'soon' : st === 'today' || st === 'late' ? 'due' : st === 'done' ? 'done' : '';
-      var now = st === 'idle' ? 'Next: <b>' + esc(fmtDay(r.date)) + '</b> (' + planWhen(r.date) + ')' :
-        st === 'done' ? 'Done ✓ · next: <b>' + esc(fmtDay(r.next)) + '</b> (' + planWhen(r.next) + ')' :
-        (st === 'soon' ? 'Coming: <b>' : 'On now: <b>') + esc(fmtDay(r.date)) + '</b> (' + planWhen(r.date) + ') · ' + r.left.length + ' of ' + r.boxes.length + ' left';
-      return '<div class="pl ' + cls + '"><b>' + esc(r.name) + '</b> · ' + esc(r.every) + '<br>' + now + '</div>';
-    }).join('') + '<p class="hint">Everyone gets a warning ' + pl.warnDays + ' day' + (pl.warnDays === 1 ? '' : 's') + ' before a count' +
-      (pl.saved ? '.' : '. This is the standard plan: a supervisor can change it below.') + '</p>';
-    if (!planDirty) {
-      $('planCycleEvery').value = pl.cycleEvery; $('planCycleStart').value = pl.cycleStart;
-      $('planFullEvery').value = String(pl.fullEvery); $('planFullStart').value = pl.fullStart; $('planWarn').value = String(pl.warnDays);
-      if (!$('planWarn').value) { $('planWarn').value = '7'; }
-    }
+    var r = planMonth(), cls = { soon: 'soon', late: 'due', done: 'done' }[r.state] || '';
+    $('planNow').innerHTML = '<div class="pl ' + cls + '"><b>' + monthName(r.date) + '</b><br>' +
+      (r.state === 'idle' ? 'Starts <b>' + esc(fmtDay(r.date)) + '</b> · about ' + r.total + ' parts' :
+        (r.total - r.left) + ' of ' + r.total + ' parts counted' + (r.left ? '' : ' · done ✓ next list ' + esc(fmtDay(r.next)))) + '</div>' +
+      '<div class="pl"><b>Whole year ' + r.date.slice(0, 4) + '</b><br>' + r.yearDone + ' of ' + r.yearAll + ' parts counted</div>';
   }
-  $('planSave').onclick = function () {
-    var v = { cycleEvery: $('planCycleEvery').value, cycleStart: $('planCycleStart').value, fullEvery: num($('planFullEvery').value), fullStart: $('planFullStart').value, warnDays: num($('planWarn').value) };
-    if (!isoDate(v.cycleStart) || !isoDate(v.fullStart)) return toast('Choose both start dates', 'bad');
-    var json = JSON.stringify(v);
-    api('saveSetting', { key: 'countPlan', value: json }).then(function () {
-      var row = (snap.settings = snap.settings || []).filter(function (x) { return x.key === 'countPlan'; })[0];
-      if (row) row.value = json; else snap.settings.push({ key: 'countPlan', value: json, by: cfg.user });
-      planDirty = false; toast('Count plan saved. Everyone sees it.', 'good'); renderAll(); return refresh();
-    }).catch(function (e) { toast(e.message, 'bad'); });
-  };
 
   /* ---------------- COUNT (blind) ---------------- */
-  var dayPicked = null;   // null = automatic: the planned count that is due, else today's daily group
+  var dayPicked = null;   // null = this month's list
   $('schedDay').onchange = function () { dayPicked = this.value; renderCount(); };
   function shelfOf(loc) { var m = /^(A200|C1|OK|UNI|SN1)-([BT])(\d+)$/.exec(loc); return m ? m[1] + '-' + m[2] + Math.floor(Number(m[3]) / 10) + 'x' : loc.split('-').slice(0, 2).join('-'); }   // counted in groups of ten
 
-  /** Locations to count: 'cycle' / 'full' (the count plan), or a weekday '1' (Mon) … '5' (Fri); '0' = overdue. */
+  /** Extra groups to count, outside the monthly list: a weekday '1' (Mon) … '5' (Fri); '0' = overdue. */
   function schedule(day) {
-    if (day === 'cycle' || day === 'full') {
-      var r = planRound(day);
-      return { plan: r, title: r.name + (r.state === 'idle' ? ' · next ' + fmtDay(r.date) : r.state === 'done' ? ' · done ✓ (next ' + fmtDay(r.next) + ')' : ' · ' + fmtDay(r.date)),
-        list: r.state === 'idle' ? [] : r.boxes };
-    }
     day = num(day);
     var bins = snap.locations.filter(function (l) { return l.type === 'BIN' && P[l.sku]; });
     var withPart = function (fn) { return bins.filter(function (l) { return fn(P[l.sku]); }); };
@@ -5349,32 +5303,29 @@
   }
   function renderCount() {
     renderLockedBtn();
-    var wd = new Date().getDay(), due = dueRounds();
-    var day = dayPicked != null ? dayPicked : due.length ? due[0].key : String(wd >= 1 && wd <= 5 ? wd : 0);
+    var day = dayPicked || 'month', r = day === 'month' ? planMonth() : null, s = r ? { list: r.state === 'idle' ? [] : r.list } : schedule(day), isDone;
     $('schedDay').value = day;
-    var s = schedule(day), r = s.plan, isDone;
     if (r) {
-      // planned count: boxes not counted since the round opened first, oldest count first
-      isDone = function (l) { return (l.last_count || '') >= r.open; };
-      var left = r.left.length, all = r.boxes.length;
-      $('schedTitle').textContent = s.title;
-      $('schedHint').textContent = r.state === 'idle' ? 'Nothing to count yet. Counting starts ' + fmtDay(r.open) + ' (' + planWhen(r.open) + '). ' + all + ' ' + r.unit + ' in this count.' :
-        !all ? 'No ' + r.unit + ' set up yet.' :
-        (all - left) + ' of ' + all + ' ' + r.unit + ' counted' + (left ? ', ' + left + ' left.' : '. All done ✓') + ' You will not see the system number while counting.' + (left > 60 ? ' Showing the 60 counted longest ago; scan any box to count it.' : '');
-      $('schedBar').hidden = r.state === 'idle' || !all;
-      $('schedBar').firstChild.style.width = (all ? Math.round((all - left) * 100 / all) : 0) + '%';
-      s.list = r.state === 'idle' ? [] : r.left.slice().sort(function (a, b) { return (a.last_count || '').localeCompare(b.last_count || '') || a.loc.localeCompare(b.loc); }).slice(0, 60);
+      isDone = function () { return false; };   // counted boxes leave the list
+      var year = r.yearDone + ' of ' + r.yearAll + ' this year.';
+      $('schedTitle').textContent = monthName(r.date) + ' count' + (r.state === 'done' ? ' · done ✓' : '');
+      $('schedHint').textContent = r.state === 'idle' ? (r.yearAll ? 'Nothing to count yet. The first list starts ' + fmtDay(r.date) + ', about ' + r.total + ' parts.' : 'No parts in boxes yet.') :
+        r.state === 'done' ? 'All ' + r.total + ' parts counted. ' + year + ' Next list ' + fmtDay(r.next) + '.' :
+        (r.total - r.left) + ' of ' + r.total + ' parts counted this month, ' + year + ' Count every box of a part. You will not see the system number.' + (r.list.length > 200 ? ' Showing the first 200 boxes.' : '');
+      $('schedBar').hidden = r.state === 'idle';
+      $('schedBar').firstChild.style.width = (r.total ? Math.round((r.total - r.left) * 100 / r.total) : 0) + '%';
+      s.list = s.list.slice(0, 200);
     } else {
       isDone = function (l) { return l.last_count === today(); };
       var done = s.list.filter(isDone).length;
       $('schedBar').hidden = true;
-      $('schedTitle').textContent = (dayPicked == null && num(day) === wd ? "Today's count: " : '') + s.title;
+      $('schedTitle').textContent = s.title;
       $('schedHint').textContent = s.list.length ? done + ' of ' + s.list.length + ' bins counted today. You will not see the system number while counting.' : 'Nothing to count in this group yet (no bins set up for it).';
       s.list.sort(function (a, b) { return isDone(a) - isDone(b) || a.loc.localeCompare(b.loc); });
     }
     $('schedList').innerHTML = s.list.map(function (l) {
       var p = P[l.sku], did = isDone(l);
-      return '<div class="item"><span class="swatch sw-' + esc(p.model) + '"></span><div class="grow"><div class="t1"><span class="mono">' + esc(l.loc) + '</span> · ' + esc(p.name) + '</div><div class="t2">' + (l.type === 'TOTE' ? 'White box · ' : r ? 'Blue bin · ' : '') + 'SKU ' + esc(codeOf(p)) + ' · last counted ' + esc(l.last_count || 'never') + '</div></div>' +
+      return '<div class="item"><span class="swatch sw-' + esc(p.model) + '"></span><div class="grow"><div class="t1"><span class="mono">' + esc(l.loc) + '</span> · ' + esc(p.name) + '</div><div class="t2">' + (l.type === 'TOTE' ? 'White box · ' : l.type === 'CARTON' ? 'Carton · ' : r ? 'Blue bin · ' : '') + 'SKU ' + esc(codeOf(p)) + ' · last counted ' + esc(l.last_count || 'never') + '</div></div>' +
         (did ? '<span class="pill done">Counted ✓</span>' : '<button data-count="' + esc(l.loc) + '" data-csku="' + esc(l.sku) + '">Count</button>') + '</div>';
     }).join('');
     qsa('[data-count]').forEach(function (b) { b.onclick = function () { countLoc(b.dataset.count, b.dataset.csku); }; });

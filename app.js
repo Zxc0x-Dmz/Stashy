@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.90 (2026-12-29)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.91 (2026-12-31)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -860,8 +860,8 @@
 
   /** Flash button on a camera view.  ctl = {has(), set(on)}; always shown, so a camera without a torch says why. */
   function torchBtn(box, ctl) {
-    var b = document.createElement('button'), on = false;
-    b.type = 'button'; b.className = 'torch'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>'; b.setAttribute('aria-label', 'Flash'); b.title = 'Flash'; b.setAttribute('aria-pressed', 'false');
+    var b = document.createElement('button'), on = !!(ctl.on && ctl.on());
+    b.type = 'button'; b.className = 'torch' + (on ? ' on' : ''); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>'; b.setAttribute('aria-label', 'Flash'); b.title = 'Flash'; b.setAttribute('aria-pressed', String(on));
     b.onclick = function () {
       if (!ctl.has()) return toast('This camera has no flash we can switch on (iPhones and laptops cannot).', 'bad');
       on = !on; ctl.set(on).then(function () { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }).catch(function () { on = !on; toast('Could not switch the flash', 'bad'); });
@@ -870,7 +870,7 @@
   }
   function trackTorch(stream) {   // plain camera stream (BarcodeDetector scanners)
     var tr = stream.getVideoTracks()[0];
-    return { has: function () { return !!(tr && tr.getCapabilities && tr.getCapabilities().torch); }, set: function (on) { return tr.applyConstraints({ advanced: [{ torch: on }] }); } };
+    return { has: function () { return !!(tr && tr.getCapabilities && tr.getCapabilities().torch); }, set: function (on) { return tr.applyConstraints({ advanced: [{ torch: on }] }).then(function () { tr.lit = on; }); }, on: function () { return tr && tr.lit; } };   // lit: the 360° camera redraws its window after every photo
   }
   function h5Torch(h5) {   // html5-qrcode fallback scanner
     var f = function () { try { return h5.getRunningTrackCameraCapabilities().torchFeature(); } catch (e) { return null; } };
@@ -961,6 +961,7 @@
   }
   function closeModal() {
     if (stkStop) { stkStop(); stkStop = null; }   // the sticker-check camera
+    picStop();   // the picture camera (and its flash)
     if (window.__spinStop) { window.__spinStop(); window.__spinStop = null; }   // the 360° capture camera
     var wasPic = !!$('picRes');
     $('modal').classList.add('hidden'); $('modalBody').innerHTML = '';
@@ -2152,11 +2153,9 @@
     modal('<h3 class="formtitle">' + esc(title || '📸 Snap the part') + '</h3><div id="picCamBox"><video id="picVid" playsinline muted autoplay></video><div class="picaim"></div></div>' +
       '<p class="hint" id="picCamHint">Part in the middle, plain background, good light.</p>' +
       '<div class="piccam"><button type="button" class="pvbtn" id="picGal"><svg class="ic" aria-hidden="true"><use href="#i-photo"/></svg> Gallery</button><button type="button" class="picsnap" id="picSnap" aria-label="Take the photo"></button><button type="button" class="pvbtn" data-x="close">✕ Close</button></div>');
-    var closeIt = function () { picStop(); };
-    $('modal').addEventListener('click', function h(e) { if (e.target.dataset && e.target.dataset.x === 'close') { closeIt(); $('modal').removeEventListener('click', h); } });
     $('picGal').onclick = function () { picStop(); if (picShot) { closeModal(); $('regFile').value = ''; return $('regFile').click(); } $('picFile').value = ''; $('picFile').click(); };
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }).then(function (st) {
-      picStream = st; var v = $('picVid'); if (!v) return picStop(); v.srcObject = st; return v.play();
+      picStream = st; var v = $('picVid'); if (!v) return picStop(); v.srcObject = st; torchBtn($('picCamBox'), trackTorch(st)); return v.play();
     }).catch(function (e) {
       picStop();
       if ($('picCamHint')) $('picCamHint').textContent = e && e.name === 'NotAllowedError' ? 'Camera permission was refused. Allow it in the settings, or use 🖼 Gallery.' : 'Camera not available here. Use 🖼 Gallery.';
@@ -6681,7 +6680,8 @@
       if (!window.isSecureContext || !navigator.mediaDevices) return toast('The camera needs the installed app link (https).', 'bad');
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (st) { stream = st; window.__spinStop = stop; next(); }, function () { toast('Camera not allowed. Allow the camera for this app.', 'bad'); });
     };
-    function vidHtml() { return '<video id="srVid" playsinline muted autoplay style="width:100%;border-radius:14px;background:#000;aspect-ratio:1/1;object-fit:cover"></video>'; }
+    function vidHtml() { return '<div id="srBox" style="position:relative"><video id="srVid" playsinline muted autoplay style="width:100%;border-radius:14px;background:#000;aspect-ratio:1/1;object-fit:cover;display:block"></video></div>'; }
+    function showVid() { var v = $('srVid'); v.srcObject = stream; v.play(); torchBtn($('srBox'), trackTorch(stream)); return v; }
     function bar(pct) { return '<div style="height:6px;border-radius:3px;background:var(--line);margin:8px 0"><div id="srBar" style="height:100%;width:' + pct + '%;background:var(--accent);border-radius:3px"></div></div>'; }
     function guide() { return ring === 0 ? 'Level with the part.' : 'Now look down at about 45°.'; }
     /* ---- auto: 3, 2, 1, then every slot (0.75 s) keeps the sharpest moment ---- */
@@ -6689,7 +6689,7 @@
       var total = frames, n = shots[ring].length;
       modal('<h3 class="formtitle" id="srT">' + (ring ? 'From above' : 'Spin') + ' · ' + n + ' / ' + total + '</h3><p class="hint" style="margin:0 0 6px" id="srH">' + guide() + ' Hold the phone still. Tap Start, then turn the part slowly, one full turn in about ' + Math.round(frames * .75) + ' seconds.</p>' + vidHtml() + bar(Math.round(n * 100 / total)) +
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srAuto">▶ Start</button></div>', function (x) { if (x === 'close') stop(); });
-      var v = $('srVid'); v.srcObject = stream; v.play();
+      var v = showVid();
       $('srAuto').onclick = function () {
         if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and tap Start again.', 'bad');
         $('srAuto').disabled = true; var cd = 3; $('srH').textContent = 'Get ready… ' + cd;
@@ -6724,14 +6724,14 @@
     function between() {
       modal('<h3 class="formtitle">✅ Spin done</h3><p class="hint">Now tilt the phone so you look down at about 45° and turn the part once more.</p>' + vidHtml() +
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srNext">Continue</button></div>', function (x) { if (x === 'close') stop(); });
-      var v = $('srVid'); v.srcObject = stream; v.play(); $('srNext').onclick = next;
+      showVid(); $('srNext').onclick = next;
     }
     function next() { (mode === 'auto' ? autoDraw : mode === 'video' ? vidDraw : draw)(); }
     /* ---- video: record the whole turn at any speed, then keep the sharpest frame of each equal slice ---- */
     function vidDraw() {
       modal('<h3 class="formtitle" id="srT">' + (ring ? 'From above' : 'Spin') + ' · video</h3><p class="hint" style="margin:0 0 6px" id="srH">' + guide() + ' Tap Record, turn the part once all the way round at a steady speed, then tap Stop (up to 40 seconds).</p>' + vidHtml() +
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button><button type="button" class="big ok" data-x="stay" id="srRec">⏺ Record</button></div>', function (x) { if (x === 'close') stop(); });
-      var v = $('srVid'); v.srcObject = stream; v.play();
+      var v = showVid();
       $('srRec').onclick = function () {
         if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and tap Record again.', 'bad');
         var cd = 3; $('srRec').disabled = true; $('srH').textContent = 'Get ready… ' + cd;
@@ -6768,7 +6768,7 @@
         '<p class="hint" style="margin:0 0 6px">' + guide() + ' Turn the part ' + Math.round(360 / frames) + '° after each photo.</p>' + vidHtml() + bar(Math.round(done * 100 / total)) +
         '<div class="btns"><button type="button" class="big" data-x="stay" id="srUndo"' + (done ? '' : ' disabled') + '>↶ Undo</button><button type="button" class="big ok" data-x="stay" id="srShot">📷 Take photo</button></div>' +
         '<div class="btns"><button type="button" class="big" data-x="close">Cancel</button></div>', function (x) { if (x === 'close') stop(); });
-      var v = $('srVid'); v.srcObject = stream; v.play();
+      var v = showVid();
       $('srShot').onclick = function () {
         if (!v.videoWidth) return toast('The camera is not ready yet. Wait a second and try again.', 'bad');
         var side = Math.min(v.videoWidth, v.videoHeight), sx = (v.videoWidth - side) / 2, sy = (v.videoHeight - side) / 2;

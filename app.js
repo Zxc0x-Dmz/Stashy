@@ -42,7 +42,7 @@
   }
   function sk(k) { return SITE === 'UAE' ? k : k.replace(/^inv\./, 'inv.' + SITE.toLowerCase() + '.'); }   // UAE keeps the old names
   var SYSTEMS = { ELC: 'Electrical', WHL: 'Wheels & brakes', BDY: 'Body & frame', DRV: 'Drivetrain', FST: 'Fasteners' };
-  var APP_VERSION = '4.91 (2026-12-31)';   // shown on the sign-in and Setup screens
+  var APP_VERSION = '4.92 (2026-12-31)';   // shown on the sign-in and Setup screens
   ['topVer', 'splVer'].forEach(function (id) { var tv = document.getElementById(id); if (tv) tv.textContent = 'v' + APP_VERSION.split(' ')[0] + ' · ' + SITES[SITE].name; });   // version in the top bar and on the loading screen
   var COUNT_EVERY = { A: 14, B: 31, C: 92 };
   var USD_PER_EUR = 1.123, AED_PER_USD = 3.6725, AED_PER_EUR = USD_PER_EUR * AED_PER_USD;   // € → $ can be changed in Setup; $ → AED is the fixed peg
@@ -6489,7 +6489,7 @@
     var ok = reg.model && reg.sys && $('partName').value.trim();
     $('regCode').textContent = ok ? 'App code (made automatically): ' + regCodeFor(reg.model, reg.sys, $('partName').value) + (reg.photos.length ? ' · ' + reg.photos.length + ' photo' + (reg.photos.length > 1 ? 's' : '') : '') : (!reg.model ? 'Pick the model first.' : '');
   }
-  qsa('#regModel [data-rm]').forEach(function (b) { b.hidden = SITE_MODELS.indexOf(b.dataset.rm) < 0; b.onclick = function () { reg.model = b.dataset.rm; regDraw(); }; });
+  qsa('#regModel [data-rm]').forEach(function (b) { b.hidden = SITE_MODELS.indexOf(b.dataset.rm) < 0 || (SITE === 'UAE' && b.dataset.rm === 'UNI'); b.onclick = function () { reg.model = b.dataset.rm; regDraw(); }; });
   if (SITE !== 'UAE') ['1', '2', '3'].forEach(function (d) { var o = document.querySelector('#schedDay option[value="' + d + '"]'), m = SITE_MODELS[d - 1]; if (o) o.textContent = o.textContent.split(' · ')[0] + ' · ' + (m ? TAGS[m] + ' A-items' : 'no model count'); });
   qsa('#regSys [data-rs]').forEach(function (b) { b.onclick = function () { reg.sys = b.dataset.rs; reg.sysSet = true; regDraw(); }; });
   $('partName').addEventListener('input', regDraw); $('partNs').addEventListener('input', regDraw);
@@ -6522,7 +6522,7 @@
   };
   $('partSave').onclick = function (ev, ok) {
     var name = $('partName').value.trim(), ns = $('partNs').value.trim(), price = $('partPrice').value.trim(), weight = $('partWeight').value.trim();
-    if (!reg.model) return toast('Pick the model: 400C, C1, A200 or Universal', 'bad');
+    if (!reg.model) return toast('Pick the model first', 'bad');
     if (!name) { $('partName').focus(); return toast('Enter the part name', 'bad'); }
     if (!reg.sys) return toast('Pick the group', 'bad');
     var dup = ns && Object.keys(P).filter(function (k) { return String(P[k].ns_sku || '').trim() === ns; })[0];

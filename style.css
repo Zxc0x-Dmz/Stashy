@@ -1054,7 +1054,8 @@ button.busy.busytxt > * { opacity: 1; }
 button.busy.busytxt::after { right: auto; left: 12px; width: 18px; height: 18px; }
 
 /* register a new part */
-.regmodels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.regmodels { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.regmodels button[hidden] { display: none; }
 .regmodels button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 2px solid var(--line); border-left-width: 6px; border-radius: var(--r-md); background: var(--card); }
 .regmodels button b { font-size: var(--fs-lg); }
 .regmodels button small { font-size: var(--fs-xs); color: var(--mute); }
@@ -1070,7 +1071,6 @@ button.busy.busytxt::after { right: auto; left: 12px; width: 18px; height: 18px;
 #regCode { font-family: ui-monospace, Consolas, monospace; }
 html.dark .regmodels button { background: #1d232c; }
 html.dark .regmodels button.on { background: #16304f; }
-@media (max-width: 600px) { .regmodels { grid-template-columns: 1fr 1fr; } }
 
 /* Abu Dhabi tab */
 #tab-auh { max-width: 900px; margin: 0 auto; }
